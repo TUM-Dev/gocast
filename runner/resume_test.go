@@ -80,9 +80,12 @@ func TestVoDActionsMarkPendingFirst(t *testing.T) {
 			reflect.ValueOf(got[1]).Pointer() != reflect.ValueOf(actions.MkVOD).Pointer() {
 			t.Errorf("detectSilence=%v: want MarkVoDPending, then MkVOD", silence)
 		}
-		last := reflect.ValueOf(got[len(got)-1]).Pointer() == reflect.ValueOf(actions.MkSilence).Pointer()
-		if last != silence {
-			t.Errorf("detectSilence=%v: MkSilence last = %v", silence, last)
+		want := 6
+		if silence {
+			want = 7
+		}
+		if len(got) != want {
+			t.Errorf("detectSilence=%v: %d actions, want %d", silence, len(got), want)
 		}
 	}
 }

@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/tum-dev/gocast/runner/config"
+	"github.com/tum-dev/gocast/runner/pkg/metrics"
+	"github.com/tum-dev/gocast/runner/protobuf"
 )
 
 // pendingRecording is a recording directory with a VoDPendingFile, as MarkVoDPending
@@ -115,5 +117,47 @@ func TestMkVODKeepsTheMarkerOnDrain(t *testing.T) {
 	}
 	if !vodPending(dir) {
 		t.Error("the marker is gone, the next start won't make the VoD")
+	}
+}
+
+// After MkVOD left the VoD to the next start, the post-processing must not scan the local
+// recording while the runner drains. Once the VoD is being written, it must.
+func TestUnlessVoDPendingSkipsLeftVoDs(t *testing.T) {
+	dir, d := pendingRecording(t)
+	ran := false
+	a := UnlessVoDPending(func(context.Context, *slog.Logger, chan *protobuf.Notification, map[string]any, *metrics.Broker) error {
+		ran = true
+		return nil
+	})
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	if err := a(context.Background(), log, nil, d, nil); err != nil || ran {
+		t.Fatalf("err = %v, ran = %v, want skipped", err, ran)
+	}
+	if err := unmarkPendingVoD(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := a(context.Background(), log, nil, d, nil); err != nil || !ran {
+		t.Fatalf("err = %v, ran = %v, want run", err, ran)
+	}
+}
+
+// A resumed VoD writes its marker over the one it was resumed from; that must leave a
+// readable marker and nothing else.
+func TestMarkVoDPendingReplacesMarker(t *testing.T) {
+	dir, d := pendingRecording(t)
+	d["detectSilence"] = true
+	if err := MarkVoDPending(context.Background(), nil, nil, d, nil); err != nil {
+		t.Fatal(err)
+	}
+	p, err := ReadPendingVoD(filepath.Join(dir, VoDPendingFile))
+	if err != nil || !p.DetectSilence {
+		t.Fatalf("marker = %+v, err = %v, want the second one", p, err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Errorf("dir holds %d files, want only the marker", len(entries))
 	}
 }

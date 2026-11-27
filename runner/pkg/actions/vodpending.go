@@ -50,10 +50,49 @@ func MarkVoDPending(_ context.Context, _ *slog.Logger, _ chan *protobuf.Notifica
 	if err != nil {
 		return AbortingError(err)
 	}
-	if err := os.WriteFile(path.Join(recordingDir, VoDPendingFile), b, 0o644); err != nil {
+	if err := writeMarker(recordingDir, b); err != nil {
 		return AbortingError(fmt.Errorf("write %s: %w", VoDPendingFile, err))
 	}
 	return nil
+}
+
+// writeMarker replaces the VoDPendingFile of recordingDir by a rename, as a resumed VoD
+// writes it over its own: a crash halfway through must leave the old one, not half a file.
+func writeMarker(recordingDir string, b []byte) error {
+	f, err := os.CreateTemp(recordingDir, VoDPendingFile+".*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(f.Name()) }() // fails once renamed
+	if _, err := f.Write(b); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(f.Name(), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path.Join(recordingDir, VoDPendingFile))
+}
+
+// UnlessVoDPending runs a only if the recording has no VoDPendingFile, that is, unless
+// MkVOD left the VoD to the next start of the runner. a would otherwise work on the
+// recording on the local disk for nothing, while the runner drains: the next start
+// runs it again.
+func UnlessVoDPending(a Action) Action {
+	return func(ctx context.Context, log *slog.Logger, notify chan *protobuf.Notification, d map[string]any, m *metrics.Broker) error {
+		if recordingDir, ok := d["recordingDir"].(string); ok && vodPending(recordingDir) {
+			log.Info("skipped, VoD left to the next start of the runner")
+			return nil
+		}
+		return a(ctx, log, notify, d, m)
+	}
 }
 
 // ReadPendingVoD reads a VoDPendingFile.
