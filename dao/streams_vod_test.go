@@ -17,7 +17,7 @@ type vodStream struct {
 	PlaylistUrl     string
 	PlaylistUrlPRES string
 	PlaylistUrlCAM  string
-	Recording       bool
+	Recording       *bool // nullable, as in the schema
 	Private         bool
 }
 
@@ -65,7 +65,7 @@ func TestSetVODKeepsTheOtherVersions(t *testing.T) {
 	if err := DB.First(&got, 1).Error; err != nil {
 		t.Fatal(err)
 	}
-	if got.PlaylistUrl != "https://edge/vod/1/COMB/playlist.m3u8" || got.PlaylistUrlCAM != "https://edge/vod/1/CAM/playlist.m3u8" || !got.Recording {
+	if got.PlaylistUrl != "https://edge/vod/1/COMB/playlist.m3u8" || got.PlaylistUrlCAM != "https://edge/vod/1/CAM/playlist.m3u8" || !*got.Recording {
 		t.Errorf("stream = %+v", got)
 	}
 }
@@ -76,10 +76,11 @@ func TestSetVODPrivacy(t *testing.T) {
 		vodPrivate bool
 		want       bool
 	}{
-		"first VOD of a private course":    {vodStream{}, true, true},
-		"first VOD of a public course":     {vodStream{}, false, false},
-		"later VOD of a private course":    {vodStream{Recording: true}, true, false}, // someone published it since
-		"hidden stream of a public course": {vodStream{Private: true}, false, true},
+		"first VOD of a private course":    {vodStream{Recording: ptr(false)}, true, true},
+		"first VOD of a public course":     {vodStream{Recording: ptr(false)}, false, false},
+		"later VOD of a private course":    {vodStream{Recording: ptr(true)}, true, false}, // someone published it since
+		"hidden stream of a public course": {vodStream{Recording: ptr(false), Private: true}, false, true},
+		"no recording flag yet":            {vodStream{}, true, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c.stream.ID = 1
@@ -91,7 +92,7 @@ func TestSetVODPrivacy(t *testing.T) {
 			if err := DB.First(&got, 1).Error; err != nil {
 				t.Fatal(err)
 			}
-			if got.Private != c.want || !got.Recording || got.PlaylistUrlPRES == "" {
+			if got.Private != c.want || !*got.Recording || got.PlaylistUrlPRES == "" {
 				t.Errorf("stream = %+v, want private %v", got, c.want)
 			}
 		})
@@ -114,3 +115,5 @@ func TestSetVODRejects(t *testing.T) {
 		t.Errorf("SetVOD of a deleted stream = %v, want ErrRecordNotFound", err)
 	}
 }
+
+func ptr[T any](v T) *T { return &v }

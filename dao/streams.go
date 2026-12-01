@@ -728,14 +728,22 @@ func (d streamsDao) SetVOD(streamID uint, version model.StreamVersion, url strin
 	defer Cache.Clear()
 	// private comes first: MySQL evaluates assignments left to right, so after
 	// recording's it would see the new value and no VOD would count as the first.
-	res := DB.Exec("UPDATE streams SET private = private OR (NOT recording AND ?), recording = TRUE, "+column+" = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
+	// recording may be NULL, which would make private NULL, and that column is NOT NULL.
+	res := DB.Exec("UPDATE streams SET private = private OR (NOT COALESCE(recording, FALSE) AND ?), recording = TRUE, "+column+" = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
 		vodPrivate, url, time.Now(), streamID)
 	if res.Error != nil {
 		return res.Error
 	}
-	// MySQL counts changed rows, not matched ones; updated_at changes even when a
-	// redelivered VOD changes nothing else.
-	if res.RowsAffected == 0 {
+	if res.RowsAffected > 0 {
+		return nil
+	}
+	// MySQL counts changed rows, not matched ones: a VOD saved again within the
+	// millisecond of updated_at changes nothing, yet the stream is there.
+	var found int64
+	if err := DB.Model(&model.Stream{}).Where("id = ?", streamID).Count(&found).Error; err != nil {
+		return err
+	}
+	if found == 0 {
 		return gorm.ErrRecordNotFound
 	}
 	return nil
