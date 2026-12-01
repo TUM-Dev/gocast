@@ -636,6 +636,20 @@ func (mr *MockStreamsDaoMockRecorder) SetThumbInterval(streamID, seconds any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetThumbInterval", reflect.TypeOf((*MockStreamsDao)(nil).SetThumbInterval), streamID, seconds)
 }
 
+// SetVOD mocks base method.
+func (m *MockStreamsDao) SetVOD(streamID uint, version model.StreamVersion, url string, private bool) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetVOD", streamID, version, url, private)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetVOD indicates an expected call of SetVOD.
+func (mr *MockStreamsDaoMockRecorder) SetVOD(streamID, version, url, private any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetVOD", reflect.TypeOf((*MockStreamsDao)(nil).SetVOD), streamID, version, url, private)
+}
+
 // ToggleVisibility mocks base method.
 func (m *MockStreamsDao) ToggleVisibility(streamId uint, private bool) error {
 	m.ctrl.T.Helper()

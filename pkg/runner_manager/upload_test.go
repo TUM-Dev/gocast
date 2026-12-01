@@ -133,16 +133,12 @@ func TestHandleVODReady(t *testing.T) {
 		streamsDao.EXPECT().GetStreamByID(gomock.Any(), "5").Return(model.Stream{Model: gorm.Model{ID: 5}, CourseID: 3}, nil)
 		coursesDao := mock_dao.NewMockCoursesDao(ctrl)
 		coursesDao.EXPECT().GetCourseById(gomock.Any(), uint(3)).Return(model.Course{VodPrivate: true}, nil)
-		var saved model.Stream
-		streamsDao.EXPECT().SaveStream(gomock.Any()).DoAndReturn(func(s *model.Stream) error { saved = *s; return nil })
+		streamsDao.EXPECT().SetVOD(uint(5), model.CAM, "http://edge/vod/5/x/playlist.m3u8", true).Return(nil)
 		streamsDao.EXPECT().RemoveTranscodingProgress(gomock.Any(), uint(5)).Return(nil)
 
 		m := New(withoutCut(ctrl, dao.DaoWrapper{StreamsDao: streamsDao, CoursesDao: coursesDao}))
 		if _, err := m.handleVODReady(context.Background(), notification(protobuf.StreamVersion_STREAM_VERSION_CAMERA)); err != nil {
 			t.Fatal(err)
-		}
-		if !saved.Recording || !saved.Private || saved.PlaylistUrlCAM == "" {
-			t.Errorf("saved = %+v", saved)
 		}
 	})
 
@@ -152,16 +148,12 @@ func TestHandleVODReady(t *testing.T) {
 		streamsDao.EXPECT().GetStreamByID(gomock.Any(), "5").Return(model.Stream{Model: gorm.Model{ID: 5}, CourseID: 3, Private: true}, nil)
 		coursesDao := mock_dao.NewMockCoursesDao(ctrl)
 		coursesDao.EXPECT().GetCourseById(gomock.Any(), uint(3)).Return(model.Course{VodPrivate: false}, nil)
-		var saved model.Stream
-		streamsDao.EXPECT().SaveStream(gomock.Any()).DoAndReturn(func(s *model.Stream) error { saved = *s; return nil })
+		streamsDao.EXPECT().SetVOD(uint(5), model.COMB, "http://edge/vod/5/x/playlist.m3u8", true).Return(nil)
 		streamsDao.EXPECT().RemoveTranscodingProgress(gomock.Any(), uint(5)).Return(nil)
 
 		m := New(withoutCut(ctrl, dao.DaoWrapper{StreamsDao: streamsDao, CoursesDao: coursesDao}))
 		if _, err := m.handleVODReady(context.Background(), notification(protobuf.StreamVersion_STREAM_VERSION_COMBINED)); err != nil {
 			t.Fatal(err)
-		}
-		if !saved.Private {
-			t.Error("the stream became public")
 		}
 	})
 
@@ -169,17 +161,13 @@ func TestHandleVODReady(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		streamsDao := mock_dao.NewMockStreamsDao(ctrl)
 		streamsDao.EXPECT().GetStreamByID(gomock.Any(), "5").Return(model.Stream{Model: gorm.Model{ID: 5}, Recording: true}, nil)
-		var saved model.Stream
-		streamsDao.EXPECT().SaveStream(gomock.Any()).DoAndReturn(func(s *model.Stream) error { saved = *s; return nil })
+		streamsDao.EXPECT().SetVOD(uint(5), model.COMB, "http://edge/vod/5/x/playlist.m3u8", false).Return(nil)
 		streamsDao.EXPECT().RemoveTranscodingProgress(gomock.Any(), uint(5)).Return(nil)
 
 		// no CoursesDao: asking the course would be a mistake here
 		m := New(withoutCut(ctrl, dao.DaoWrapper{StreamsDao: streamsDao}))
 		if _, err := m.handleVODReady(context.Background(), notification(protobuf.StreamVersion_STREAM_VERSION_COMBINED)); err != nil {
 			t.Fatal(err)
-		}
-		if saved.Private || saved.PlaylistUrl == "" {
-			t.Errorf("saved = %+v", saved)
 		}
 	})
 
@@ -201,7 +189,7 @@ func TestHandleVODReadyEndsTheConversion(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	streamsDao := mock_dao.NewMockStreamsDao(ctrl)
 	streamsDao.EXPECT().GetStreamByID(gomock.Any(), "5").Return(model.Stream{Model: gorm.Model{ID: 5}, Recording: true}, nil)
-	streamsDao.EXPECT().SaveStream(gomock.Any()).Return(nil)
+	streamsDao.EXPECT().SetVOD(uint(5), model.PRES, gomock.Any(), false).Return(nil)
 	streamsDao.EXPECT().RemoveTranscodingProgress(model.PRES, uint(5)).Return(nil)
 
 	m := New(withoutCut(ctrl, dao.DaoWrapper{StreamsDao: streamsDao}))
