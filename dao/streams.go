@@ -70,11 +70,13 @@ type StreamsDao interface {
 	// SetThumbInterval stores the seconds between two frames of the stream's sprites. It
 	// writes that one column, like SetDuration.
 	SetThumbInterval(streamID uint, seconds uint32) error
-	// SetVOD points one version of the stream at its VOD and marks the stream a recording,
-	// making it private if asked. It writes those columns only: the versions' VODs are
-	// reported concurrently, and saving the whole stream would put back the URL another
-	// one has just written.
-	SetVOD(streamID uint, version model.StreamVersion, url string, private bool) error
+	// SetVOD points one version of the stream at its VOD and marks the stream a recording.
+	// If it is the stream's first VOD and vodPrivate is set, the stream becomes private; it
+	// never becomes public. It writes those columns only, and decides in the same
+	// statement: the versions' VODs are reported concurrently, and acting on a copy read
+	// before would put back what another one has just written. It returns
+	// gorm.ErrRecordNotFound for a stream that is gone.
+	SetVOD(streamID uint, version model.StreamVersion, url string, vodPrivate bool) error
 
 	DeleteStream(streamID string)
 	// RemoveStream is DeleteStream that reports a failure, for callers that audit the delete.
@@ -714,7 +716,7 @@ func (d streamsDao) SetThumbInterval(streamID uint, seconds uint32) error {
 	return DB.Model(&model.Stream{}).Where("id = ?", streamID).Update("thumb_interval", seconds).Error
 }
 
-func (d streamsDao) SetVOD(streamID uint, version model.StreamVersion, url string, private bool) error {
+func (d streamsDao) SetVOD(streamID uint, version model.StreamVersion, url string, vodPrivate bool) error {
 	column, ok := map[model.StreamVersion]string{
 		model.COMB: "playlist_url",
 		model.CAM:  "playlist_url_cam",
@@ -724,12 +726,19 @@ func (d streamsDao) SetVOD(streamID uint, version model.StreamVersion, url strin
 		return fmt.Errorf("unknown stream version %q", version)
 	}
 	defer Cache.Clear()
-	updates := map[string]any{column: url, "recording": true}
-	// Never false: that would publish a stream someone hid since it was read.
-	if private {
-		updates["private"] = true
+	// private comes first: MySQL evaluates assignments left to right, so after
+	// recording's it would see the new value and no VOD would count as the first.
+	res := DB.Exec("UPDATE streams SET private = private OR (NOT recording AND ?), recording = TRUE, "+column+" = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
+		vodPrivate, url, time.Now(), streamID)
+	if res.Error != nil {
+		return res.Error
 	}
-	return DB.Model(&model.Stream{}).Where("id = ?", streamID).Updates(updates).Error
+	// MySQL counts changed rows, not matched ones; updated_at changes even when a
+	// redelivered VOD changes nothing else.
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }
 
 func (d streamsDao) SaveStream(vod *model.Stream) error {

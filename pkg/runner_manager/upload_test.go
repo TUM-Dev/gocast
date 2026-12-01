@@ -142,13 +142,14 @@ func TestHandleVODReady(t *testing.T) {
 		}
 	})
 
-	t.Run("a stream made private beforehand stays private", func(t *testing.T) {
+	t.Run("a stream made private beforehand is left to SetVOD", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		streamsDao := mock_dao.NewMockStreamsDao(ctrl)
 		streamsDao.EXPECT().GetStreamByID(gomock.Any(), "5").Return(model.Stream{Model: gorm.Model{ID: 5}, CourseID: 3, Private: true}, nil)
 		coursesDao := mock_dao.NewMockCoursesDao(ctrl)
 		coursesDao.EXPECT().GetCourseById(gomock.Any(), uint(3)).Return(model.Course{VodPrivate: false}, nil)
-		streamsDao.EXPECT().SetVOD(uint(5), model.COMB, "http://edge/vod/5/x/playlist.m3u8", true).Return(nil)
+		// SetVOD keeps it private: it never publishes.
+		streamsDao.EXPECT().SetVOD(uint(5), model.COMB, "http://edge/vod/5/x/playlist.m3u8", false).Return(nil)
 		streamsDao.EXPECT().RemoveTranscodingProgress(gomock.Any(), uint(5)).Return(nil)
 
 		m := New(withoutCut(ctrl, dao.DaoWrapper{StreamsDao: streamsDao, CoursesDao: coursesDao}))
@@ -170,6 +171,37 @@ func TestHandleVODReady(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+
+	t.Run("stream deleted before the write is acknowledged", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		streamsDao := mock_dao.NewMockStreamsDao(ctrl)
+		streamsDao.EXPECT().GetStreamByID(gomock.Any(), "5").Return(model.Stream{Model: gorm.Model{ID: 5}, Recording: true}, nil)
+		streamsDao.EXPECT().SetVOD(uint(5), model.COMB, gomock.Any(), false).Return(gorm.ErrRecordNotFound)
+
+		// no RemoveTranscodingProgress, cut or subtitles for a stream that is gone
+		m := New(dao.DaoWrapper{StreamsDao: streamsDao})
+		if _, err := m.handleVODReady(context.Background(), notification(protobuf.StreamVersion_STREAM_VERSION_COMBINED)); err != nil {
+			t.Errorf("handleVODReady = %v, want nil so the runner stops retrying", err)
+		}
+	})
+
+	for name, v := range map[string]*protobuf.StreamVersion{
+		"unspecified version": ptr.Take(protobuf.StreamVersion_STREAM_VERSION_UNSPECIFIED),
+		"missing version":     nil,
+	} {
+		t.Run(name+" is rejected", func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			streamsDao := mock_dao.NewMockStreamsDao(ctrl)
+			streamsDao.EXPECT().GetStreamByID(gomock.Any(), "5").Return(model.Stream{Model: gorm.Model{ID: 5}, Recording: true}, nil)
+
+			m := New(dao.DaoWrapper{StreamsDao: streamsDao})
+			n := notification(protobuf.StreamVersion_STREAM_VERSION_COMBINED)
+			n.StreamVersion = v
+			if _, err := m.handleVODReady(context.Background(), n); status.Code(err) != codes.InvalidArgument {
+				t.Errorf("handleVODReady = %v, want InvalidArgument", err)
+			}
+		})
+	}
 
 	t.Run("deleted stream is acknowledged", func(t *testing.T) {
 		ctrl := gomock.NewController(t)

@@ -1,6 +1,7 @@
 package dao
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/dgraph-io/ristretto/v2"
@@ -69,16 +70,47 @@ func TestSetVODKeepsTheOtherVersions(t *testing.T) {
 	}
 }
 
-func TestSetVODNeverPublishes(t *testing.T) {
-	setupVODTestDB(t, vodStream{Model: gorm.Model{ID: 1}, Private: true})
-	if err := NewStreamsDao().SetVOD(1, model.PRES, "https://edge/vod/1/PRES/playlist.m3u8", false); err != nil {
+func TestSetVODPrivacy(t *testing.T) {
+	for name, c := range map[string]struct {
+		stream     vodStream
+		vodPrivate bool
+		want       bool
+	}{
+		"first VOD of a private course":    {vodStream{}, true, true},
+		"first VOD of a public course":     {vodStream{}, false, false},
+		"later VOD of a private course":    {vodStream{Recording: true}, true, false}, // someone published it since
+		"hidden stream of a public course": {vodStream{Private: true}, false, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c.stream.ID = 1
+			setupVODTestDB(t, c.stream)
+			if err := NewStreamsDao().SetVOD(1, model.PRES, "https://edge/vod/1/PRES/playlist.m3u8", c.vodPrivate); err != nil {
+				t.Fatal(err)
+			}
+			var got vodStream
+			if err := DB.First(&got, 1).Error; err != nil {
+				t.Fatal(err)
+			}
+			if got.Private != c.want || !got.Recording || got.PlaylistUrlPRES == "" {
+				t.Errorf("stream = %+v, want private %v", got, c.want)
+			}
+		})
+	}
+}
+
+func TestSetVODRejects(t *testing.T) {
+	setupVODTestDB(t, vodStream{Model: gorm.Model{ID: 1}})
+	d := NewStreamsDao()
+	if err := d.SetVOD(1, "BOGUS", "https://edge/vod/1/x/playlist.m3u8", false); err == nil {
+		t.Error("SetVOD of an unknown version = nil, want an error")
+	}
+	if err := d.SetVOD(2, model.COMB, "https://edge/vod/2/COMB/playlist.m3u8", false); !errors.Is(err, gorm.ErrRecordNotFound) {
+		t.Errorf("SetVOD of a missing stream = %v, want ErrRecordNotFound", err)
+	}
+	if err := DB.Delete(&vodStream{}, 1).Error; err != nil {
 		t.Fatal(err)
 	}
-	var got vodStream
-	if err := DB.First(&got, 1).Error; err != nil {
-		t.Fatal(err)
-	}
-	if !got.Private || got.PlaylistUrlPRES == "" {
-		t.Errorf("stream = %+v", got)
+	if err := d.SetVOD(1, model.COMB, "https://edge/vod/1/COMB/playlist.m3u8", false); !errors.Is(err, gorm.ErrRecordNotFound) {
+		t.Errorf("SetVOD of a deleted stream = %v, want ErrRecordNotFound", err)
 	}
 }
