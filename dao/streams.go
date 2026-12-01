@@ -70,6 +70,11 @@ type StreamsDao interface {
 	// SetThumbInterval stores the seconds between two frames of the stream's sprites. It
 	// writes that one column, like SetDuration.
 	SetThumbInterval(streamID uint, seconds uint32) error
+	// SetVOD points one version of the stream at its VOD and marks the stream a recording,
+	// making it private if asked. It writes those columns only: the versions' VODs are
+	// reported concurrently, and saving the whole stream would put back the URL another
+	// one has just written.
+	SetVOD(streamID uint, version model.StreamVersion, url string, private bool) error
 
 	DeleteStream(streamID string)
 	// RemoveStream is DeleteStream that reports a failure, for callers that audit the delete.
@@ -707,6 +712,24 @@ func (d streamsDao) SetDuration(streamID uint, seconds uint32) error {
 func (d streamsDao) SetThumbInterval(streamID uint, seconds uint32) error {
 	defer Cache.Clear()
 	return DB.Model(&model.Stream{}).Where("id = ?", streamID).Update("thumb_interval", seconds).Error
+}
+
+func (d streamsDao) SetVOD(streamID uint, version model.StreamVersion, url string, private bool) error {
+	column, ok := map[model.StreamVersion]string{
+		model.COMB: "playlist_url",
+		model.CAM:  "playlist_url_cam",
+		model.PRES: "playlist_url_pres",
+	}[version]
+	if !ok {
+		return fmt.Errorf("unknown stream version %q", version)
+	}
+	defer Cache.Clear()
+	updates := map[string]any{column: url, "recording": true}
+	// Never false: that would publish a stream someone hid since it was read.
+	if private {
+		updates["private"] = true
+	}
+	return DB.Model(&model.Stream{}).Where("id = ?", streamID).Updates(updates).Error
 }
 
 func (d streamsDao) SaveStream(vod *model.Stream) error {

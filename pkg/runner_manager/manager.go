@@ -740,7 +740,7 @@ func (m *Manager) handleVODReady(ctx context.Context, notification *protobuf.VOD
 		stream.PlaylistUrlCAM = notification.GetUrl()
 	}
 	stream.Recording = true
-	err = m.dao.StreamsDao.SaveStream(&stream)
+	err = m.dao.StreamsDao.SetVOD(stream.ID, modelVersion, notification.GetUrl(), stream.Private)
 	if err != nil {
 		return nil, err
 	}
