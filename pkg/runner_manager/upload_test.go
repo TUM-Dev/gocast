@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/emptypb"
 	"gorm.io/gorm"
 
 	"github.com/tum-dev/gocast/runner/pkg/ptr"
@@ -21,6 +22,7 @@ import (
 	"github.com/TUM-Dev/gocast/dao"
 	"github.com/TUM-Dev/gocast/mock_dao"
 	"github.com/TUM-Dev/gocast/model"
+	"github.com/TUM-Dev/gocast/voice-service/pb"
 )
 
 type fakeUploadServer struct {
@@ -170,6 +172,23 @@ func TestHandleVODReady(t *testing.T) {
 		streamsDao.EXPECT().RemoveTranscodingProgress(gomock.Any(), uint(5)).Return(nil)
 
 		m := New(withoutCut(ctrl, dao.DaoWrapper{StreamsDao: streamsDao, CoursesDao: coursesDao}))
+		if _, err := m.handleVODReady(context.Background(), notification(protobuf.StreamVersion_STREAM_VERSION_COMBINED)); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("the course is looked up once, subtitles included", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		streamsDao := mock_dao.NewMockStreamsDao(ctrl)
+		streamsDao.EXPECT().GetStreamByID(gomock.Any(), "5").Return(model.Stream{Model: gorm.Model{ID: 5}, CourseID: 3}, nil)
+		coursesDao := mock_dao.NewMockCoursesDao(ctrl)
+		// Once: requestSubtitles is handed the course rather than asking for it again.
+		coursesDao.EXPECT().GetCourseById(gomock.Any(), uint(3)).Return(model.Course{}, nil).Times(1)
+		streamsDao.EXPECT().SetVOD(uint(5), model.COMB, gomock.Any(), false).Return(nil)
+		streamsDao.EXPECT().RemoveTranscodingProgress(gomock.Any(), uint(5)).Return(nil)
+
+		m := New(withoutCut(ctrl, dao.DaoWrapper{StreamsDao: streamsDao, CoursesDao: coursesDao}))
+		m.subtitleClient = noSubtitles{}
 		if _, err := m.handleVODReady(context.Background(), notification(protobuf.StreamVersion_STREAM_VERSION_COMBINED)); err != nil {
 			t.Fatal(err)
 		}
@@ -395,4 +414,12 @@ func TestHeartbeatLookupFailures(t *testing.T) {
 			}
 		})
 	}
+}
+
+// noSubtitles is a configured subtitle generator for a course that wants none, so it is
+// never called.
+type noSubtitles struct{}
+
+func (noSubtitles) Generate(context.Context, *pb.GenerateRequest, ...grpc.CallOption) (*emptypb.Empty, error) {
+	panic("no subtitles were asked for")
 }
