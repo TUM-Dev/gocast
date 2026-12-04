@@ -21,16 +21,19 @@ func TestMailCourseRegisteredTemplate(t *testing.T) {
 		},
 	}
 	admin := &model.User{Name: "Max Mustermann"}
+	coAdmin := &model.User{Name: "Erika Musterfrau"}
 
 	cases := []struct {
 		name         string
 		optIn        bool
+		admins       []*model.User
 		wantContains []string
 		wantAbsent   []string
 	}{
 		{
-			name:  "opt-in course must be activated by the admin",
-			optIn: true,
+			name:   "opt-in course must be activated by the admin",
+			optIn:  true,
+			admins: []*model.User{admin},
 			wantContains: []string{
 				"müssen Sie diese hier aktivieren",
 				"https://live.rbg.tum.de/edit-course/?token=abc123",
@@ -38,11 +41,33 @@ func TestMailCourseRegisteredTemplate(t *testing.T) {
 			},
 			wantAbsent: []string{
 				"edit-course/opt-out",
+				// A sole admin has no one else to share the link with.
+				"anderen Verantwortlichen",
+				"other administrators",
 			},
 		},
 		{
-			name:  "default-active course offers an opt-out link instead",
-			optIn: false,
+			name:   "every admin of an opt-in course is told the others can activate it",
+			optIn:  true,
+			admins: []*model.User{admin, coAdmin},
+			wantContains: []string{
+				"Jede und jeder von ihnen kann die Veranstaltung über diesen Link aktivieren.",
+				"Any of them can activate the course with this link.",
+			},
+		},
+		{
+			name:   "every admin of a default-active course is told the others can remove it",
+			optIn:  false,
+			admins: []*model.User{admin, coAdmin},
+			wantContains: []string{
+				"Jede und jeder von ihnen kann die Veranstaltung über diesen Link entfernen.",
+				"Any of them can remove the course with this link.",
+			},
+		},
+		{
+			name:   "default-active course offers an opt-out link instead",
+			optIn:  false,
+			admins: []*model.User{admin},
 			wantContains: []string{
 				"können Sie Ihre Veranstaltung hier entfernen",
 				"https://live.rbg.tum.de/edit-course/opt-out?token=abc123",
@@ -66,7 +91,7 @@ func TestMailCourseRegisteredTemplate(t *testing.T) {
 				Name:   "Max Mustermann",
 				OptIn:  tc.optIn,
 				Course: course,
-				Users:  []*model.User{admin},
+				Users:  tc.admins,
 			})
 			if err != nil {
 				t.Fatalf("execute template: %v", err)

@@ -10,7 +10,9 @@ TUM-Live ist das automatisierte Vorlesungsaufzeichnungs- und Livestream-System d
 
 https://live.rbg.tum.de/edit-course/?token={{.Course.Token}}{{else}}Ihre Veranstaltung wurde automatisch in TUM-Live eingetragen und wird zur gebuchten Zeit live übertragen und aufgezeichnet. Falls Sie das nicht wünschen, können Sie Ihre Veranstaltung hier entfernen:
 
-https://live.rbg.tum.de/edit-course/opt-out?token={{.Course.Token}}{{end}}
+https://live.rbg.tum.de/edit-course/opt-out?token={{.Course.Token}}{{end}}{{if gt (len .Users) 1}}
+
+Diese Nachricht haben auch die anderen Verantwortlichen der Veranstaltung erhalten (am Ende unter „Associated admins" aufgeführt). Jede und jeder von ihnen kann die Veranstaltung über diesen Link {{if .OptIn}}aktivieren{{else}}entfernen{{end}}.{{end}}
 
 Wichtiger Hinweis zum Datenschutz:
 Bei aktivierten Aufzeichnungen müssen die Teilnehmenden vor Beginn der Veranstaltung über die Aufzeichnung informiert werden. Bitte stellen Sie sicher, dass die Nutzung von TUM-Live im Einklang mit den geltenden Datenschutzvorgaben und den entsprechenden Regelungen der TUM erfolgt.
@@ -33,7 +35,9 @@ TUM-Live is TUM's automated lecture recording and livestreaming system for cours
 
 https://live.rbg.tum.de/edit-course/?token={{.Course.Token}}{{else}}Your course was registered in TUM-Live automatically and will be streamed and recorded live at the booked time. If you do not want this, you can remove your course here:
 
-https://live.rbg.tum.de/edit-course/opt-out?token={{.Course.Token}}{{end}}
+https://live.rbg.tum.de/edit-course/opt-out?token={{.Course.Token}}{{end}}{{if gt (len .Users) 1}}
+
+The course's other administrators (listed under "Associated admins" at the end) received this message too. Any of them can {{if .OptIn}}activate{{else}}remove{{end}} the course with this link.{{end}}
 
 Important data protection notice:
 If recordings are enabled, participants must be informed before the lecture begins that recording is taking place. Please ensure that the use of TUM-Live complies with applicable data protection requirements and relevant TUM regulations.
