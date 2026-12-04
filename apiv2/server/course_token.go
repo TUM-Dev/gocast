@@ -15,8 +15,7 @@ import (
 )
 
 // The course token is the credential: it reaches a lecturer by email when their
-// course is imported, before they have an account. Looking a course up answers
-// anonymous callers; opting in or out also needs a session, so the audit entry always
+// course is imported. Opting in or out also needs a session, so the audit entry always
 // names who did it.
 
 // courseByToken finds the course a token belongs to, soft-deleted or not.

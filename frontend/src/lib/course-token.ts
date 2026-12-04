@@ -20,26 +20,22 @@ export interface CourseByToken {
   optedOut: boolean;
 }
 
-function post<T>(path: string, token: string, fetcher = apiFetchPublic): Promise<T> {
-  return fetcher<T>(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token }),
-  });
+function request(token: string): RequestInit {
+  return { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) };
 }
 
 export async function fetchCourseByToken(token: string): Promise<CourseByToken> {
-  const json = await post<unknown>("/courses/by-token", token);
+  const json = await apiFetchPublic<unknown>("/courses/by-token", request(token));
   const c = fromJson(CourseByTokenSchema, json as never, { ignoreUnknownFields: true });
   return { id: c.id, name: c.name, slug: c.slug, year: c.year, term: c.term, optedOut: c.optedOut };
 }
 
 export async function optInCourseByToken(token: string): Promise<void> {
-  await post<unknown>("/courses/by-token/opt-in", token, apiFetch);
+  await apiFetch<unknown>("/courses/by-token/opt-in", request(token));
 }
 
 export async function optOutCourseByToken(token: string): Promise<void> {
-  await post<unknown>("/courses/by-token/opt-out", token, apiFetch);
+  await apiFetch<unknown>("/courses/by-token/opt-out", request(token));
 }
 
 /** The token from the page's query string, "" when the link carried none. */
@@ -50,13 +46,10 @@ export function tokenFromQuery(query: Record<string, unknown>): string {
 
 export const MISSING_TOKEN_MESSAGE = "This link carries no token. Please open it exactly as it was sent to you.";
 
-export const SIGN_IN_MESSAGE = "Your session has expired. Please reload the page to sign in again.";
-
 export function courseTokenErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 404) return "No course matches this link. Please check that you opened it exactly as it was sent to you.";
     if (err.status === 400) return MISSING_TOKEN_MESSAGE;
-    if (err.isUnauthenticated) return SIGN_IN_MESSAGE;
   }
   return "Something went wrong. Please try again, or reach out to us.";
 }
