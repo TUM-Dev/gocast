@@ -771,7 +771,7 @@ func (m *Manager) handleVODReady(ctx context.Context, notification *protobuf.VOD
 }
 
 func (m *Manager) requestSubtitles(ctx context.Context, stream model.Stream, course model.Course, version model.StreamVersion) (err error) {
-	ctx, span := startSpan(ctx, "manager.request_subtitles", streamAttrs(uint64(stream.ID), protobufStreamVersion(version))...)
+	_, span := startSpan(ctx, "manager.request_subtitles", streamAttrs(uint64(stream.ID), protobufStreamVersion(version))...)
 	defer endSpan(span, &err)
 	if m.subtitleClient == nil {
 		m.logger.Info("skipping subtitle generation, not configured", "stream-id", stream.ID, "version", version)
