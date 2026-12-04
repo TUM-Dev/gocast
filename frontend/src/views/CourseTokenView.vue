@@ -11,15 +11,18 @@ import {
   tokenFromQuery,
   type CourseByToken,
 } from "@/lib/course-token";
+import { redirectToLogin, useAuthStore } from "@/stores/auth";
 
 /**
  * The page a lecturer lands on from the mail sent when their course was imported:
  * `/edit-course?token=` to switch it on, `/edit-course/opt-out?token=` to have it
  * deleted. One view, told which by the route; the token in the link is the
- * credential, so neither needs a session.
+ * credential. Acting on it also needs a session, so the audit log names who did it: a
+ * visitor who is not signed in goes to the login page first and comes back here.
  */
 const props = defineProps<{ mode: "opt-in" | "opt-out" }>();
 const route = useRoute();
+const auth = useAuthStore();
 
 const token = computed(() => tokenFromQuery(route.query));
 const course = ref<CourseByToken | null>(null);
@@ -34,6 +37,11 @@ onMounted(async () => {
     return;
   }
   try {
+    // The login page sends the visitor back to this URL, token included.
+    if (!(await auth.load())) {
+      redirectToLogin();
+      return;
+    }
     course.value = await fetchCourseByToken(token.value);
   } catch (err) {
     loadError.value = courseTokenErrorMessage(err);
@@ -78,7 +86,7 @@ async function confirm(): Promise<void> {
         <h2 class="text-2 text-xl font-medium">Enable livestreaming and video on demand</h2>
         <p>
           After enabling streaming, your course appears in your administration tab on this website,
-          provided you sign in with the account we sent the notification email to.
+          provided you are signed in with the account we sent the notification email to.
         </p>
         <p>You can then edit the course's properties there, or leave everything as it is.</p>
         <p v-if="error" class="rounded-lg bg-danger/25 px-2 py-2 text-sm" role="alert">{{ error }}</p>

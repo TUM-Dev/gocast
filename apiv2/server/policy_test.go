@@ -87,8 +87,6 @@ func TestOnlyExpectedMethodsArePublic(t *testing.T) {
 		"createFirstUser":        true,
 		"search":                 true,
 		"getCourseByToken":       true,
-		"optInCourseByToken":     true,
-		"optOutCourseByToken":    true,
 		"getSemesters":           true,
 		"getPublicCourses":       true,
 		"getCourseBySlug":        true,
@@ -169,6 +167,18 @@ func TestAuthorize(t *testing.T) {
 		{
 			name:       "an authenticated method refuses an anonymous caller",
 			fullMethod: method(&protobuf.UserService_ServiceDesc, "getUser"),
+			ctx:        withUser(nil, errors.New("no credentials")),
+			wantCode:   codes.Unauthenticated,
+		},
+		{
+			name:       "opting a course in by token refuses an anonymous caller",
+			fullMethod: method(&protobuf.CourseService_ServiceDesc, "optInCourseByToken"),
+			ctx:        withUser(nil, errors.New("no credentials")),
+			wantCode:   codes.Unauthenticated,
+		},
+		{
+			name:       "opting a course out by token refuses an anonymous caller",
+			fullMethod: method(&protobuf.CourseService_ServiceDesc, "optOutCourseByToken"),
 			ctx:        withUser(nil, errors.New("no credentials")),
 			wantCode:   codes.Unauthenticated,
 		},

@@ -80,11 +80,14 @@ var services = []service{
 			// Anonymous callers find public courses; the handler narrows by the caller.
 			"search": public,
 			// The course token mailed to a lecturer is the credential.
-			"getCourseByToken":    public,
-			"optInCourseByToken":  public,
-			"optOutCourseByToken": public,
-			"getCourseBySlug":     public,
-			"getLiveCourses":      public,
+			"getCourseByToken": public,
+			"getCourseBySlug":  public,
+			"getLiveCourses":   public,
+
+			// The token alone left anonymous opt-ins that no one would own up to; a
+			// session puts a name on the audit entry.
+			"optInCourseByToken":  authenticated,
+			"optOutCourseByToken": authenticated,
 
 			// Tied to one account's enrolments and pins.
 			"getUserCourses":   authenticated,
