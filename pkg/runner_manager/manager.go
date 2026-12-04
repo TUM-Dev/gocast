@@ -736,17 +736,15 @@ func (m *Manager) handleVODReady(ctx context.Context, notification *protobuf.VOD
 		return nil, status.Errorf(codes.InvalidArgument, "VOD of stream version %v", notification.GetStreamVersion())
 	}
 	// The first VOD of a stream follows the course's setting, as it did when workers
-	// reported it; SetVOD tells whether it is the first. Without a VOD so far the course is
-	// needed. One that already had a VOD cannot lose it, so its stale copy can skip that.
-	vodPrivate := false
-	if !stream.Recording {
-		course, err := m.dao.CoursesDao.GetCourseById(ctx, stream.CourseID)
-		if err != nil {
-			return nil, err
-		}
-		vodPrivate = course.VodPrivate
+	// reported it; SetVOD tells whether it is the first. The course is asked every time,
+	// even when this copy says the stream already has a VOD: starting the stream again
+	// clears recording after the copy was read, and SetVOD would then take this VOD for
+	// the first and leave a private course's lecture public.
+	course, err := m.dao.CoursesDao.GetCourseById(ctx, stream.CourseID)
+	if err != nil {
+		return nil, err
 	}
-	err = m.dao.StreamsDao.SetVOD(stream.ID, modelVersion, notification.GetUrl(), vodPrivate)
+	err = m.dao.StreamsDao.SetVOD(stream.ID, modelVersion, notification.GetUrl(), course.VodPrivate)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return dropDeleted()
 	}
