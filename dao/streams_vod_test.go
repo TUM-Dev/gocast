@@ -19,6 +19,7 @@ type vodStream struct {
 	PlaylistUrlCAM  string
 	Recording       *bool // nullable, as in the schema
 	Private         bool
+	LiveNow         bool // written when the stream starts again
 }
 
 func (vodStream) TableName() string { return "streams" }
@@ -96,6 +97,28 @@ func TestSetVODPrivacy(t *testing.T) {
 				t.Errorf("stream = %+v, want private %v", got, c.want)
 			}
 		})
+	}
+}
+
+// Starting a stream again clears recording, so the next VOD is its first once more and
+// follows the course: given the course's setting, it does not stay public.
+func TestSetVODAfterTheStreamStartedAgain(t *testing.T) {
+	setupVODTestDB(t, vodStream{Model: gorm.Model{ID: 1}, Recording: ptr(false)})
+	d := NewStreamsDao()
+	if err := d.SetVOD(1, model.COMB, "https://edge/vod/1/COMB/playlist.m3u8", false); err != nil {
+		t.Fatal(err)
+	}
+	d.SaveCOMBURL(&model.Stream{Model: gorm.Model{ID: 1}}, "https://edge/runner/1/COMB/playlist.m3u8")
+	if err := d.SetVOD(1, model.COMB, "https://edge/vod/1/COMB/playlist.m3u8", true); err != nil {
+		t.Fatal(err)
+	}
+
+	var got vodStream
+	if err := DB.First(&got, 1).Error; err != nil {
+		t.Fatal(err)
+	}
+	if !got.Private || !*got.Recording {
+		t.Errorf("stream = %+v, want a private recording", got)
 	}
 }
 
