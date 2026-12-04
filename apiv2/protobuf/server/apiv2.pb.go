@@ -22352,7 +22352,7 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\x0fcreateFirstUser\x12 .protobuf.CreateFirstUserRequest\x1a\x16.google.protobuf.Empty\"\xf5\x01\x92A\xda\x01\n" +
 	"\x04User\x125Create the first administrator of a fresh deployment.\x1a\x9a\x01Only while the users table is empty (getFrontendConfig's isFreshInstallation); 403 afterwards. The user is a server administrator with the given password.\x82\xd3\xe4\x93\x02\x11:\x01*\"\f/users/first\x12\x8b\x02\n" +
 	"\x0fgetLoginOptions\x12\x16.google.protobuf.Empty\x1a!.protobuf.GetLoginOptionsResponse\"\xbc\x01\x92A\xa2\x01\n" +
-	"\x04User\x12\x1cGet available login methods.\x1a|Reports whether single sign-on is configured, so that a login page knows which options to offer. Requires no authentication.\x82\xd3\xe4\x93\x02\x10\x12\x0e/login-options2\xb3\xba\x01\n" +
+	"\x04User\x12\x1cGet available login methods.\x1a|Reports whether single sign-on is configured, so that a login page knows which options to offer. Requires no authentication.\x82\xd3\xe4\x93\x02\x10\x12\x0e/login-options2\x8c\xbb\x01\n" +
 	"\rCourseService\x12\xc0\x01\n" +
 	"\x10getPublicCourses\x12!.protobuf.GetPublicCoursesRequest\x1a\".protobuf.GetPublicCoursesResponse\"e\x92AR\n" +
 	"\aCourses\x12\x13Get public courses.\x1a2Retrieves the public courses for a given semester.\x82\xd3\xe4\x93\x02\n" +
@@ -22362,11 +22362,11 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\x06search\x12\x17.protobuf.SearchRequest\x1a\x18.protobuf.SearchResponse\"\xc9\x04\x92A\xb6\x04\n" +
 	"\aCourses\x12'Search courses, lectures and subtitles.\x1a\x81\x04Finds what the caller may see, anonymous callers included. Without a scope every semester's courses are searched; `semesters` (written 2022S) or `first_semester` with `last_semester` narrow that, and a single semester also finds lectures. Naming up to three `courses` (written brauereiwesen2022S) searches their lectures and subtitle lines instead, hidden courses included, and answers 404 for one the caller may not watch. `limit` is per kind, 10 by default and 100 at most. 503 while Meilisearch is unreachable.\x82\xd3\xe4\x93\x02\t\x12\a/search\x12\xe5\x02\n" +
 	"\x10getCourseByToken\x12\x1c.protobuf.CourseTokenRequest\x1a\x17.protobuf.CourseByToken\"\x99\x02\x92A\xf9\x01\n" +
-	"\aCourses\x12\x1eName the course a token opens.\x1a\xcd\x01The token is mailed to a course's lecturer when it is imported from TUMOnline, before they need an account; it is the credential here. The body carries it so it stays out of logs. 404 for an unknown token.\x82\xd3\xe4\x93\x02\x16:\x01*\"\x11/courses/by-token\x12\xbb\x02\n" +
-	"\x12optInCourseByToken\x12\x1c.protobuf.CourseTokenRequest\x1a\x16.google.protobuf.Empty\"\xee\x01\x92A\xc7\x01\n" +
-	"\aCourses\x12\x1dSwitch an imported course on.\x1a\x9c\x01Makes the course visible to anyone signed in, with recordings, and restores it if it was opted out before. Whoever is signed in is named in the audit entry.\x82\xd3\xe4\x93\x02\x1d:\x01*\"\x18/courses/by-token/opt-in\x12\xb9\x02\n" +
-	"\x13optOutCourseByToken\x12\x1c.protobuf.CourseTokenRequest\x1a\x16.google.protobuf.Empty\"\xeb\x01\x92A\xc3\x01\n" +
-	"\aCourses\x125Delete an imported course the lecturer does not want.\x1a\x80\x01Soft-deletes the course and its lectures; opting in again restores the course. Whoever is signed in is named in the audit entry.\x82\xd3\xe4\x93\x02\x1e:\x01*\"\x19/courses/by-token/opt-out\x12\xce\x01\n" +
+	"\aCourses\x12\x1eName the course a token opens.\x1a\xcd\x01The token is mailed to a course's lecturer when it is imported from TUMOnline, before they need an account; it is the credential here. The body carries it so it stays out of logs. 404 for an unknown token.\x82\xd3\xe4\x93\x02\x16:\x01*\"\x11/courses/by-token\x12\xe7\x02\n" +
+	"\x12optInCourseByToken\x12\x1c.protobuf.CourseTokenRequest\x1a\x16.google.protobuf.Empty\"\x9a\x02\x92A\xf3\x01\n" +
+	"\aCourses\x12\x1dSwitch an imported course on.\x1a\xc8\x01Makes the course visible to anyone signed in, with recordings, and restores it if it was opted out before. Needs a session as well as the token, so the audit entry names who opted in; 401 without one.\x82\xd3\xe4\x93\x02\x1d:\x01*\"\x18/courses/by-token/opt-in\x12\xe6\x02\n" +
+	"\x13optOutCourseByToken\x12\x1c.protobuf.CourseTokenRequest\x1a\x16.google.protobuf.Empty\"\x98\x02\x92A\xf0\x01\n" +
+	"\aCourses\x125Delete an imported course the lecturer does not want.\x1a\xad\x01Soft-deletes the course and its lectures; opting in again restores the course. Needs a session as well as the token, so the audit entry names who opted out; 401 without one.\x82\xd3\xe4\x93\x02\x1e:\x01*\"\x19/courses/by-token/opt-out\x12\xce\x01\n" +
 	"\x0egetUserCourses\x12\x1f.protobuf.GetUserCoursesRequest\x1a .protobuf.GetUserCoursesResponse\"y\x92A]\n" +
 	"\aCourses\x12\x11Get user courses.\x1a?Retrieves the enrolled courses for a user for a given semester.\x82\xd3\xe4\x93\x02\x13\x12\x11/courses/enrolled\x12\xb2\x01\n" +
 	"\x10getPinnedCourses\x12\x16.google.protobuf.Empty\x1a\".protobuf.GetPinnedCoursesResponse\"b\x92AH\n" +
