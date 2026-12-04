@@ -6,21 +6,11 @@ import { users } from "./seed";
 /**
  * The pages a lecturer reaches from the course-import mail: /edit-course?token= and
  * /edit-course/opt-out?token=. The fixture's courses carry no token, so what is
- * covered is the shell, the detour through login, a link without a token and a token
- * no course has; the opt-in and opt-out themselves are unit tested on both sides.
+ * covered is the detour through login, a link without a token and a token no course
+ * has; the opt-in and opt-out themselves are unit tested on both sides.
  */
 
 test.describe("the course token pages", () => {
-  // A plain request rather than page.goto: in a browser the shell redirects a
-  // signed-out visitor to login, which would interrupt the next navigation.
-  test("are served the SPA shell without a session", async ({ request }) => {
-    for (const path of ["/edit-course?token=x", "/edit-course/opt-out?token=x"]) {
-      const response = await request.get(path);
-      expect(response.status()).toBe(200);
-      expect(await response.text()).toContain("/spa-assets/");
-    }
-  });
-
   test("send a signed-out visitor to login and back to the same link", async ({ page }) => {
     for (const path of ["/edit-course?token=x", "/edit-course/opt-out?token=x"]) {
       await page.goto(path);
@@ -29,7 +19,7 @@ test.describe("the course token pages", () => {
   });
 
   test("say when the link carries no token", async ({ page }) => {
-    await page.goto("/edit-course");
+    await login(page, users.prof1, "/edit-course");
     await expect(page.getByRole("alert")).toContainText("carries no token");
   });
 

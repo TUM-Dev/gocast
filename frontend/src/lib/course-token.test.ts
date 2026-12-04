@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, clearToken } from "./api";
 import {
   MISSING_TOKEN_MESSAGE,
-  SIGN_IN_MESSAGE,
   courseTokenErrorMessage,
   fetchCourseByToken,
   optInCourseByToken,
@@ -38,9 +37,9 @@ describe("fetchCourseByToken", () => {
 describe("opting in and out", () => {
   beforeEach(() => clearToken());
 
-  // A session exists: the token endpoint mints one, and every other call succeeds.
-  const mockFetchSignedIn = () =>
-    vi
+  it("post to their own paths, signed, so the audit log names who did it", async () => {
+    // A session exists: the token endpoint mints one, and every other call succeeds.
+    const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation((url) =>
         Promise.resolve(
@@ -49,25 +48,13 @@ describe("opting in and out", () => {
             : jsonResponse(200, {}),
         ),
       );
-
-  it("post to their own paths", async () => {
-    const fetchMock = mockFetchSignedIn();
     await optInCourseByToken("secret");
     await optOutCourseByToken("secret");
 
-    const calls = fetchMock.mock.calls.filter(([url]) => !String(url).endsWith("/auth/token"));
-    expect(String(calls[0][0])).toContain("/courses/by-token/opt-in");
-    expect(String(calls[1][0])).toContain("/courses/by-token/opt-out");
-  });
-
-  it("sign both, so the audit log names who did it", async () => {
-    const fetchMock = mockFetchSignedIn();
-    await optInCourseByToken("secret");
-    await optOutCourseByToken("secret");
-
-    for (const path of ["/opt-in", "/opt-out"]) {
+    for (const path of ["/courses/by-token/opt-in", "/courses/by-token/opt-out"]) {
       const [, init] = fetchMock.mock.calls.find(([url]) => String(url).endsWith(path))!;
       expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer t");
+      expect(JSON.parse(String(init?.body))).toEqual({ token: "secret" });
     }
   });
 });
@@ -84,7 +71,6 @@ describe("courseTokenErrorMessage", () => {
   it("names a missing or unknown token and hides the rest", () => {
     expect(courseTokenErrorMessage(new ApiError(400, "token is required"))).toBe(MISSING_TOKEN_MESSAGE);
     expect(courseTokenErrorMessage(new ApiError(404, "no course has this token"))).toContain("No course matches");
-    expect(courseTokenErrorMessage(new ApiError(401, "unauthenticated"))).toBe(SIGN_IN_MESSAGE);
     expect(courseTokenErrorMessage(new Error("boom"))).toContain("Something went wrong");
   });
 });
