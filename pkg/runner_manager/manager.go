@@ -762,7 +762,7 @@ func (m *Manager) handleVODReady(ctx context.Context, notification *protobuf.VOD
 		return nil, err
 	}
 
-	err = m.requestSubtitles(ctx, stream, modelVersion)
+	err = m.requestSubtitles(ctx, stream, course, modelVersion)
 	if err != nil {
 		log.Error("failed to request subtitles", "stream", streamId, "version", modelVersion, "err", err)
 	}
@@ -770,16 +770,12 @@ func (m *Manager) handleVODReady(ctx context.Context, notification *protobuf.VOD
 	return &protobuf.NotificationResponse{}, nil
 }
 
-func (m *Manager) requestSubtitles(ctx context.Context, stream model.Stream, version model.StreamVersion) (err error) {
+func (m *Manager) requestSubtitles(ctx context.Context, stream model.Stream, course model.Course, version model.StreamVersion) (err error) {
 	ctx, span := startSpan(ctx, "manager.request_subtitles", streamAttrs(uint64(stream.ID), protobufStreamVersion(version))...)
 	defer endSpan(span, &err)
 	if m.subtitleClient == nil {
 		m.logger.Info("skipping subtitle generation, not configured", "stream-id", stream.ID, "version", version)
 		return nil // nothing to do
-	}
-	course, err := m.dao.CoursesDao.GetCourseById(ctx, stream.CourseID)
-	if err != nil {
-		return err
 	}
 	if course.ShouldGenerateSubtitles(version, stream.LectureHallID) {
 		outCtx := context.Background()
