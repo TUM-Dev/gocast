@@ -1778,7 +1778,7 @@
     "/courses/by-token/opt-in": {
       "post": {
         "summary": "Switch an imported course on.",
-        "description": "Makes the course visible to anyone signed in, with recordings, and restores it if it was opted out before. Whoever is signed in is named in the audit entry.",
+        "description": "Makes the course visible to anyone signed in, with recordings, and restores it if it was opted out before. Needs a session as well as the token, so the audit entry names who opted in; 401 without one.",
         "operationId": "CourseService_optInCourseByToken",
         "responses": {
           "200": {
@@ -1813,7 +1813,7 @@
     "/courses/by-token/opt-out": {
       "post": {
         "summary": "Delete an imported course the lecturer does not want.",
-        "description": "Soft-deletes the course and its lectures; opting in again restores the course. Whoever is signed in is named in the audit entry.",
+        "description": "Soft-deletes the course and its lectures; opting in again restores the course. Needs a session as well as the token, so the audit entry names who opted out; 401 without one.",
         "operationId": "CourseService_optOutCourseByToken",
         "responses": {
           "200": {

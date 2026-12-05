@@ -501,11 +501,12 @@ func configMainRoute(router *tools.Router) {
 	router.HandleFunc("GET /jwtPubKey", routes.JWTPubKey)
 
 	router.HandleFunc("GET /{slug}", routes.infoPage)
-	// The course token in the mailed link is the credential; both pages ask v2 for it.
-	registerPage(router, http.MethodGet, "/edit-course")
-	registerPage(router, http.MethodGet, "/edit-course/opt-out")
-
 	loggedIn := router.Group(tools.LoggedIn)
+	// The links mailed on import. The token in them is the credential, but acting on it
+	// also needs a session so the audit log names who did it; LoggedIn sends a
+	// signed-out lecturer to /login and back to the same link.
+	registerPage(loggedIn, http.MethodGet, "/edit-course")
+	registerPage(loggedIn, http.MethodGet, "/edit-course/opt-out")
 	// The consent page; the decision is the v2 decideIntegrationAuthorization RPC.
 	registerPage(loggedIn, http.MethodGet, "/integration/authorize/:id")
 	// The auth middleware stays on the route even when the SPA serves it, so an

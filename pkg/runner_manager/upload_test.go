@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/emptypb"
 	"gorm.io/gorm"
 
 	"github.com/tum-dev/gocast/runner/pkg/ptr"
@@ -21,6 +22,7 @@ import (
 	"github.com/TUM-Dev/gocast/dao"
 	"github.com/TUM-Dev/gocast/mock_dao"
 	"github.com/TUM-Dev/gocast/model"
+	"github.com/TUM-Dev/gocast/voice-service/pb"
 )
 
 type fakeUploadServer struct {
@@ -133,55 +135,97 @@ func TestHandleVODReady(t *testing.T) {
 		streamsDao.EXPECT().GetStreamByID(gomock.Any(), "5").Return(model.Stream{Model: gorm.Model{ID: 5}, CourseID: 3}, nil)
 		coursesDao := mock_dao.NewMockCoursesDao(ctrl)
 		coursesDao.EXPECT().GetCourseById(gomock.Any(), uint(3)).Return(model.Course{VodPrivate: true}, nil)
-		var saved model.Stream
-		streamsDao.EXPECT().SaveStream(gomock.Any()).DoAndReturn(func(s *model.Stream) error { saved = *s; return nil })
+		streamsDao.EXPECT().SetVOD(uint(5), model.CAM, "http://edge/vod/5/x/playlist.m3u8", true).Return(nil)
 		streamsDao.EXPECT().RemoveTranscodingProgress(gomock.Any(), uint(5)).Return(nil)
 
 		m := New(withoutCut(ctrl, dao.DaoWrapper{StreamsDao: streamsDao, CoursesDao: coursesDao}))
 		if _, err := m.handleVODReady(context.Background(), notification(protobuf.StreamVersion_STREAM_VERSION_CAMERA)); err != nil {
 			t.Fatal(err)
 		}
-		if !saved.Recording || !saved.Private || saved.PlaylistUrlCAM == "" {
-			t.Errorf("saved = %+v", saved)
-		}
 	})
 
-	t.Run("a stream made private beforehand stays private", func(t *testing.T) {
+	t.Run("a stream made private beforehand is left to SetVOD", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		streamsDao := mock_dao.NewMockStreamsDao(ctrl)
 		streamsDao.EXPECT().GetStreamByID(gomock.Any(), "5").Return(model.Stream{Model: gorm.Model{ID: 5}, CourseID: 3, Private: true}, nil)
 		coursesDao := mock_dao.NewMockCoursesDao(ctrl)
 		coursesDao.EXPECT().GetCourseById(gomock.Any(), uint(3)).Return(model.Course{VodPrivate: false}, nil)
-		var saved model.Stream
-		streamsDao.EXPECT().SaveStream(gomock.Any()).DoAndReturn(func(s *model.Stream) error { saved = *s; return nil })
+		// SetVOD keeps it private: it never publishes.
+		streamsDao.EXPECT().SetVOD(uint(5), model.COMB, "http://edge/vod/5/x/playlist.m3u8", false).Return(nil)
 		streamsDao.EXPECT().RemoveTranscodingProgress(gomock.Any(), uint(5)).Return(nil)
 
 		m := New(withoutCut(ctrl, dao.DaoWrapper{StreamsDao: streamsDao, CoursesDao: coursesDao}))
 		if _, err := m.handleVODReady(context.Background(), notification(protobuf.StreamVersion_STREAM_VERSION_COMBINED)); err != nil {
 			t.Fatal(err)
 		}
-		if !saved.Private {
-			t.Error("the stream became public")
-		}
 	})
 
-	t.Run("later VODs keep the visibility", func(t *testing.T) {
+	t.Run("a copy that already has a VOD still passes the course setting", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		streamsDao := mock_dao.NewMockStreamsDao(ctrl)
-		streamsDao.EXPECT().GetStreamByID(gomock.Any(), "5").Return(model.Stream{Model: gorm.Model{ID: 5}, Recording: true}, nil)
-		var saved model.Stream
-		streamsDao.EXPECT().SaveStream(gomock.Any()).DoAndReturn(func(s *model.Stream) error { saved = *s; return nil })
+		// The stream can have started again since this copy was read, clearing
+		// recording; SetVOD, which reads the row, decides whether this VOD is the first.
+		streamsDao.EXPECT().GetStreamByID(gomock.Any(), "5").Return(model.Stream{Model: gorm.Model{ID: 5}, CourseID: 3, Recording: true}, nil)
+		coursesDao := mock_dao.NewMockCoursesDao(ctrl)
+		coursesDao.EXPECT().GetCourseById(gomock.Any(), uint(3)).Return(model.Course{VodPrivate: true}, nil)
+		streamsDao.EXPECT().SetVOD(uint(5), model.COMB, "http://edge/vod/5/x/playlist.m3u8", true).Return(nil)
 		streamsDao.EXPECT().RemoveTranscodingProgress(gomock.Any(), uint(5)).Return(nil)
 
-		// no CoursesDao: asking the course would be a mistake here
-		m := New(withoutCut(ctrl, dao.DaoWrapper{StreamsDao: streamsDao}))
+		m := New(withoutCut(ctrl, dao.DaoWrapper{StreamsDao: streamsDao, CoursesDao: coursesDao}))
 		if _, err := m.handleVODReady(context.Background(), notification(protobuf.StreamVersion_STREAM_VERSION_COMBINED)); err != nil {
 			t.Fatal(err)
 		}
-		if saved.Private || saved.PlaylistUrl == "" {
-			t.Errorf("saved = %+v", saved)
+	})
+
+	t.Run("the course is looked up once, subtitles included", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		streamsDao := mock_dao.NewMockStreamsDao(ctrl)
+		streamsDao.EXPECT().GetStreamByID(gomock.Any(), "5").Return(model.Stream{Model: gorm.Model{ID: 5}, CourseID: 3}, nil)
+		coursesDao := mock_dao.NewMockCoursesDao(ctrl)
+		// Once: requestSubtitles is handed the course rather than asking for it again.
+		coursesDao.EXPECT().GetCourseById(gomock.Any(), uint(3)).Return(model.Course{}, nil).Times(1)
+		streamsDao.EXPECT().SetVOD(uint(5), model.COMB, gomock.Any(), false).Return(nil)
+		streamsDao.EXPECT().RemoveTranscodingProgress(gomock.Any(), uint(5)).Return(nil)
+
+		m := New(withoutCut(ctrl, dao.DaoWrapper{StreamsDao: streamsDao, CoursesDao: coursesDao}))
+		m.subtitleClient = noSubtitles{}
+		if _, err := m.handleVODReady(context.Background(), notification(protobuf.StreamVersion_STREAM_VERSION_COMBINED)); err != nil {
+			t.Fatal(err)
 		}
 	})
+
+	t.Run("stream deleted before the write is acknowledged", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		streamsDao := mock_dao.NewMockStreamsDao(ctrl)
+		streamsDao.EXPECT().GetStreamByID(gomock.Any(), "5").Return(model.Stream{Model: gorm.Model{ID: 5}, Recording: true}, nil)
+		coursesDao := mock_dao.NewMockCoursesDao(ctrl)
+		coursesDao.EXPECT().GetCourseById(gomock.Any(), gomock.Any()).Return(model.Course{}, nil)
+		streamsDao.EXPECT().SetVOD(uint(5), model.COMB, gomock.Any(), false).Return(gorm.ErrRecordNotFound)
+
+		// no RemoveTranscodingProgress, cut or subtitles for a stream that is gone
+		m := New(dao.DaoWrapper{StreamsDao: streamsDao, CoursesDao: coursesDao})
+		if _, err := m.handleVODReady(context.Background(), notification(protobuf.StreamVersion_STREAM_VERSION_COMBINED)); err != nil {
+			t.Errorf("handleVODReady = %v, want nil so the runner stops retrying", err)
+		}
+	})
+
+	for name, v := range map[string]*protobuf.StreamVersion{
+		"unspecified version": ptr.Take(protobuf.StreamVersion_STREAM_VERSION_UNSPECIFIED),
+		"missing version":     nil,
+	} {
+		t.Run(name+" is rejected", func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			streamsDao := mock_dao.NewMockStreamsDao(ctrl)
+			streamsDao.EXPECT().GetStreamByID(gomock.Any(), "5").Return(model.Stream{Model: gorm.Model{ID: 5}, Recording: true}, nil)
+
+			m := New(dao.DaoWrapper{StreamsDao: streamsDao})
+			n := notification(protobuf.StreamVersion_STREAM_VERSION_COMBINED)
+			n.StreamVersion = v
+			if _, err := m.handleVODReady(context.Background(), n); status.Code(err) != codes.InvalidArgument {
+				t.Errorf("handleVODReady = %v, want InvalidArgument", err)
+			}
+		})
+	}
 
 	t.Run("deleted stream is acknowledged", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
@@ -201,10 +245,12 @@ func TestHandleVODReadyEndsTheConversion(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	streamsDao := mock_dao.NewMockStreamsDao(ctrl)
 	streamsDao.EXPECT().GetStreamByID(gomock.Any(), "5").Return(model.Stream{Model: gorm.Model{ID: 5}, Recording: true}, nil)
-	streamsDao.EXPECT().SaveStream(gomock.Any()).Return(nil)
+	coursesDao := mock_dao.NewMockCoursesDao(ctrl)
+	coursesDao.EXPECT().GetCourseById(gomock.Any(), gomock.Any()).Return(model.Course{}, nil)
+	streamsDao.EXPECT().SetVOD(uint(5), model.PRES, gomock.Any(), false).Return(nil)
 	streamsDao.EXPECT().RemoveTranscodingProgress(model.PRES, uint(5)).Return(nil)
 
-	m := New(withoutCut(ctrl, dao.DaoWrapper{StreamsDao: streamsDao}))
+	m := New(withoutCut(ctrl, dao.DaoWrapper{StreamsDao: streamsDao, CoursesDao: coursesDao}))
 	_, err := m.handleVODReady(context.Background(), &protobuf.VODReadyNotification{
 		Stream:        &protobuf.StreamInfo{Id: ptr.Take(uint64(5))},
 		StreamVersion: ptr.Take(protobuf.StreamVersion_STREAM_VERSION_PRESENTATION),
@@ -368,4 +414,12 @@ func TestHeartbeatLookupFailures(t *testing.T) {
 			}
 		})
 	}
+}
+
+// noSubtitles is a configured subtitle generator for a course that wants none, so it is
+// never called.
+type noSubtitles struct{}
+
+func (noSubtitles) Generate(context.Context, *pb.GenerateRequest, ...grpc.CallOption) (*emptypb.Empty, error) {
+	panic("no subtitles were asked for")
 }

@@ -76,10 +76,17 @@ func TestRouteTablePermissionGroups(t *testing.T) {
 		assert.Equal(t, http.StatusForbidden, get(student, http.MethodGet, path).Code, "student: "+path)
 	}
 
-	// /settings is behind LoggedIn: an anonymous visitor goes to the login page.
-	rec := get(signedOut, http.MethodGet, "/settings?tab=x")
-	assert.Equal(t, http.StatusFound, rec.Code)
-	assert.Equal(t, "/login?return=%2Fsettings%3Ftab%3Dx", rec.Header().Get("Location"))
+	// These are behind LoggedIn: an anonymous visitor goes to the login page, and back
+	// to the same URL afterwards. For the course-token pages that keeps the token.
+	for path, want := range map[string]string{
+		"/settings?tab=x":              "/login?return=%2Fsettings%3Ftab%3Dx",
+		"/edit-course?token=t":         "/login?return=%2Fedit-course%3Ftoken%3Dt",
+		"/edit-course/opt-out?token=t": "/login?return=%2Fedit-course%2Fopt-out%3Ftoken%3Dt",
+	} {
+		rec := get(signedOut, http.MethodGet, path)
+		assert.Equal(t, http.StatusFound, rec.Code, path)
+		assert.Equal(t, want, rec.Header().Get("Location"), path)
+	}
 }
 
 func TestRouteTableUnownedPaths(t *testing.T) {

@@ -15,8 +15,8 @@ import (
 )
 
 // The course token is the credential: it reaches a lecturer by email when their
-// course is imported, before they have an account, so these answer anonymous callers
-// and name no one. Whoever is signed in is written to the audit entry.
+// course is imported. Opting in or out also needs a session, so the audit entry always
+// names who did it.
 
 // courseByToken finds the course a token belongs to, soft-deleted or not.
 func (a *API) courseByToken(token string) (model.Course, error) {

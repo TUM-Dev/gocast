@@ -70,6 +70,13 @@ type StreamsDao interface {
 	// SetThumbInterval stores the seconds between two frames of the stream's sprites. It
 	// writes that one column, like SetDuration.
 	SetThumbInterval(streamID uint, seconds uint32) error
+	// SetVOD points one version of the stream at its VOD and marks the stream a recording.
+	// If it is the stream's first VOD and vodPrivate is set, the stream becomes private; it
+	// never becomes public. It writes those columns only, and decides in the same
+	// statement: the versions' VODs are reported concurrently, and acting on a copy read
+	// before would put back what another one has just written. It returns
+	// gorm.ErrRecordNotFound for a stream that is gone.
+	SetVOD(streamID uint, version model.StreamVersion, url string, vodPrivate bool) error
 
 	DeleteStream(streamID string)
 	// RemoveStream is DeleteStream that reports a failure, for callers that audit the delete.
@@ -707,6 +714,39 @@ func (d streamsDao) SetDuration(streamID uint, seconds uint32) error {
 func (d streamsDao) SetThumbInterval(streamID uint, seconds uint32) error {
 	defer Cache.Clear()
 	return DB.Model(&model.Stream{}).Where("id = ?", streamID).Update("thumb_interval", seconds).Error
+}
+
+func (d streamsDao) SetVOD(streamID uint, version model.StreamVersion, url string, vodPrivate bool) error {
+	column, ok := map[model.StreamVersion]string{
+		model.COMB: "playlist_url",
+		model.CAM:  "playlist_url_cam",
+		model.PRES: "playlist_url_pres",
+	}[version]
+	if !ok {
+		return fmt.Errorf("unknown stream version %q", version)
+	}
+	defer Cache.Clear()
+	// private comes first: MySQL evaluates assignments left to right, so after
+	// recording's it would see the new value and no VOD would count as the first.
+	// recording may be NULL, which would make private NULL, and that column is NOT NULL.
+	res := DB.Exec("UPDATE streams SET private = private OR (NOT COALESCE(recording, FALSE) AND ?), recording = TRUE, "+column+" = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
+		vodPrivate, url, time.Now(), streamID)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected > 0 {
+		return nil
+	}
+	// MySQL counts changed rows, not matched ones: a VOD saved again within the
+	// millisecond of updated_at changes nothing, yet the stream is there.
+	var found int64
+	if err := DB.Model(&model.Stream{}).Where("id = ?", streamID).Count(&found).Error; err != nil {
+		return err
+	}
+	if found == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }
 
 func (d streamsDao) SaveStream(vod *model.Stream) error {

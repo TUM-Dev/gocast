@@ -707,30 +707,24 @@ func (m *Manager) saveThumbnail(ctx context.Context, req *protobuf.ThumbnailRead
 func (m *Manager) handleVODReady(ctx context.Context, notification *protobuf.VODReadyNotification) (*protobuf.NotificationResponse, error) {
 	m.logger.Debug("vodReady", "payload", notification)
 	streamId := notification.Stream.GetId()
-	stream, err := m.dao.StreamsDao.GetStreamByID(ctx, strconv.FormatUint(streamId, 10))
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		// The stream was deleted while its VOD was made, which is easy for an upload.
-		// The runner retries every error it gets back and retrying cannot bring the
-		// stream back, so the notification is acknowledged instead.
+	// The stream was deleted while its VOD was made, which is easy for an upload. The
+	// runner retries every error it gets back and retrying cannot bring the stream back,
+	// so the notification is acknowledged instead.
+	dropDeleted := func() (*protobuf.NotificationResponse, error) {
 		m.logger.Warn("dropping VOD for a stream that no longer exists", "stream", streamId)
 		return &protobuf.NotificationResponse{}, nil
+	}
+	stream, err := m.dao.StreamsDao.GetStreamByID(ctx, strconv.FormatUint(streamId, 10))
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return dropDeleted()
 	}
 	if err != nil {
 		return nil, err
 	}
-	if !stream.Recording {
-		// The first VOD of a stream follows the course's setting, as it did when workers
-		// reported it. Later versions and re-uploads keep what was set since. A stream
-		// that was made private beforehand stays so: this only ever hides a VOD.
-		course, err := m.dao.CoursesDao.GetCourseById(ctx, stream.CourseID)
-		if err != nil {
-			return nil, err
-		}
-		stream.Private = stream.Private || course.VodPrivate
-	}
-	modelVersion := model.COMB
-	switch *notification.StreamVersion {
+	var modelVersion model.StreamVersion
+	switch notification.GetStreamVersion() {
 	case protobuf.StreamVersion_STREAM_VERSION_COMBINED:
+		modelVersion = model.COMB
 		stream.PlaylistUrl = notification.GetUrl()
 	case protobuf.StreamVersion_STREAM_VERSION_PRESENTATION:
 		modelVersion = model.PRES
@@ -738,9 +732,22 @@ func (m *Manager) handleVODReady(ctx context.Context, notification *protobuf.VOD
 	case protobuf.StreamVersion_STREAM_VERSION_CAMERA:
 		modelVersion = model.CAM
 		stream.PlaylistUrlCAM = notification.GetUrl()
+	default:
+		return nil, status.Errorf(codes.InvalidArgument, "VOD of stream version %v", notification.GetStreamVersion())
 	}
-	stream.Recording = true
-	err = m.dao.StreamsDao.SaveStream(&stream)
+	// The first VOD of a stream follows the course's setting, as it did when workers
+	// reported it; SetVOD tells whether it is the first. The course is asked every time,
+	// even when this copy says the stream already has a VOD: starting the stream again
+	// clears recording after the copy was read, and SetVOD would then take this VOD for
+	// the first and leave a private course's lecture public.
+	course, err := m.dao.CoursesDao.GetCourseById(ctx, stream.CourseID)
+	if err != nil {
+		return nil, err
+	}
+	err = m.dao.StreamsDao.SetVOD(stream.ID, modelVersion, notification.GetUrl(), course.VodPrivate)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return dropDeleted()
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -755,7 +762,7 @@ func (m *Manager) handleVODReady(ctx context.Context, notification *protobuf.VOD
 		return nil, err
 	}
 
-	err = m.requestSubtitles(ctx, stream, modelVersion)
+	err = m.requestSubtitles(ctx, stream, course, modelVersion)
 	if err != nil {
 		log.Error("failed to request subtitles", "stream", streamId, "version", modelVersion, "err", err)
 	}
@@ -763,16 +770,12 @@ func (m *Manager) handleVODReady(ctx context.Context, notification *protobuf.VOD
 	return &protobuf.NotificationResponse{}, nil
 }
 
-func (m *Manager) requestSubtitles(ctx context.Context, stream model.Stream, version model.StreamVersion) (err error) {
-	ctx, span := startSpan(ctx, "manager.request_subtitles", streamAttrs(uint64(stream.ID), protobufStreamVersion(version))...)
+func (m *Manager) requestSubtitles(ctx context.Context, stream model.Stream, course model.Course, version model.StreamVersion) (err error) {
+	_, span := startSpan(ctx, "manager.request_subtitles", streamAttrs(uint64(stream.ID), protobufStreamVersion(version))...)
 	defer endSpan(span, &err)
 	if m.subtitleClient == nil {
 		m.logger.Info("skipping subtitle generation, not configured", "stream-id", stream.ID, "version", version)
 		return nil // nothing to do
-	}
-	course, err := m.dao.CoursesDao.GetCourseById(ctx, stream.CourseID)
-	if err != nil {
-		return err
 	}
 	if course.ShouldGenerateSubtitles(version, stream.LectureHallID) {
 		outCtx := context.Background()
