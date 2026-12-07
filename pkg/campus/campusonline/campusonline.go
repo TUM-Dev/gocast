@@ -1,227 +1,185 @@
+// Package campusonline implements the pkg/campus interfaces for CAMPUSonline's REST API.
+// The clients in internal/gen are generated from spec/; see the README.
 package campusonline
 
 import (
-	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"regexp"
+	"strings"
+	"time"
 
+	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/clientcredentials"
 
-	genaccount "github.com/TUM-Dev/gocast/pkg/campus/campusonline/gen/account"
-	gencourse "github.com/TUM-Dev/gocast/pkg/campus/campusonline/gen/course"
-	"github.com/TUM-Dev/gocast/pkg/campus/model"
+	"github.com/TUM-Dev/gocast/pkg/campus"
+	"github.com/TUM-Dev/gocast/pkg/campus/campusonline/internal/gen/account"
+	"github.com/TUM-Dev/gocast/pkg/campus/campusonline/internal/gen/appointment"
+	"github.com/TUM-Dev/gocast/pkg/campus/campusonline/internal/gen/course"
+	"github.com/TUM-Dev/gocast/pkg/campus/campusonline/internal/gen/facilities"
+	"github.com/TUM-Dev/gocast/pkg/campus/campusonline/internal/gen/org"
 )
 
-const (
-	defaultTokenURL      = "https://review.campus.tum.de/RSYSTEM/co/co-tm-core/swagger/token"
-	defaultAPIURL        = "https://review.campus.tum.de/RSYSTEM/co/co-tm-core/course/api"
-	defaultAccountAPIURL = "https://review.campus.tum.de/RSYSTEM/co/co-auth/account/api"
+// DefaultBaseURL is TUM's production instance.
+const DefaultBaseURL = "https://campus.tum.de/tumonline/co"
 
-	// usernameBatchSize is the maximum number of person UIDs sent per account API request.
-	usernameBatchSize = 100
+// pageLimit is the largest page the API serves.
+const pageLimit = 1000
+
+// batchSize caps the IDs sent in one query string.
+const batchSize = 100
+
+var (
+	_ campus.Catalog     = (*Client)(nil)
+	_ campus.Schedule    = (*Client)(nil)
+	_ campus.Enrollments = (*Client)(nil)
+	_ campus.Staff       = (*Client)(nil)
+	_ campus.Orgs        = (*Client)(nil)
 )
 
-// naiveTimestampRE matches ISO 8601 datetime strings that have no timezone suffix
-// (no trailing Z, +HH:MM, or -HH:MM), so we can append Z to make them valid RFC3339.
-var naiveTimestampRE = regexp.MustCompile(`"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?)"`)
-
-// utcNormalizingTransport rewrites timezone-less timestamps in JSON responses
-// to UTC (appends Z) before the generated decoder processes them.
-type utcNormalizingTransport struct {
-	base http.RoundTripper
+type Config struct {
+	// BaseURL is the instance's REST root, the part before /co-tm-core. Empty means
+	// DefaultBaseURL.
+	BaseURL      string
+	ClientID     string
+	ClientSecret string
+	// Location is the university's time zone, in which the API's times are given.
+	Location *time.Location
+	// HTTPClient is the transport under the OAuth client. Empty means http.DefaultClient.
+	HTTPClient *http.Client
 }
 
-func (t *utcNormalizingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	resp, err := t.base.RoundTrip(req)
-	if err != nil || resp == nil {
-		return resp, err
+// Client talks to one CAMPUSonline instance. It is safe for concurrent use.
+type Client struct {
+	loc         *time.Location
+	course      *course.ClientWithResponses
+	appointment *appointment.ClientWithResponses
+	account     *account.ClientWithResponses
+	facilities  *facilities.ClientWithResponses
+	org         *org.ClientWithResponses
+
+	functions lectureshipFunctions
+}
+
+func New(cfg Config) (*Client, error) {
+	if cfg.ClientID == "" || cfg.ClientSecret == "" {
+		return nil, errors.New("campusonline: client id and secret are required")
 	}
-	body, err := io.ReadAll(resp.Body)
-	if closeErr := resp.Body.Close(); closeErr != nil && err == nil {
-		return nil, closeErr
+	if cfg.Location == nil {
+		return nil, errors.New("campusonline: a location is required")
 	}
-	if err != nil {
+	base := strings.TrimSuffix(cfg.BaseURL, "/")
+	if base == "" {
+		base = DefaultBaseURL
+	}
+
+	// Every service hands out the same token. Its scopes are fixed per client on the
+	// server, which ignores a requested scope, so none is sent.
+	tokens := clientcredentials.Config{
+		ClientID:     cfg.ClientID,
+		ClientSecret: cfg.ClientSecret,
+		TokenURL:     base + "/co-tm-core/swagger/token",
+	}
+	ctx := context.Background()
+	if cfg.HTTPClient != nil {
+		ctx = context.WithValue(ctx, oauth2.HTTPClient, cfg.HTTPClient)
+	}
+	httpClient := tokens.Client(ctx)
+
+	c := &Client{loc: cfg.Location}
+	var err error
+	if c.course, err = course.NewClientWithResponses(base+"/co-tm-core/course/api", course.WithHTTPClient(httpClient)); err != nil {
 		return nil, err
 	}
-	fixed := naiveTimestampRE.ReplaceAll(body, []byte(`"${1}Z"`))
-	resp.Body = io.NopCloser(bytes.NewReader(fixed))
-	resp.ContentLength = int64(len(fixed))
-	return resp, nil
-}
-
-// Service is a client for the CAMPUSonline API. Use NewService to create an instance.
-type Service struct {
-	clientID      string
-	clientSecret  string
-	tokenURL      string
-	apiURL        string
-	accountAPIURL string
-}
-
-// NewService creates a new Service using OAuth2 client credentials.
-// Defaults to the TUM review environment; use WithURLs / WithAccountURL to override.
-func NewService(clientID string, clientSecret string) *Service {
-	return &Service{
-		clientID:      clientID,
-		clientSecret:  clientSecret,
-		tokenURL:      defaultTokenURL,
-		apiURL:        defaultAPIURL,
-		accountAPIURL: defaultAccountAPIURL,
+	if c.appointment, err = appointment.NewClientWithResponses(base+"/co-res-core/appointment/api", appointment.WithHTTPClient(httpClient)); err != nil {
+		return nil, err
 	}
-}
-
-// WithURLs overrides the course API and token base URLs (e.g. for non-review environments).
-// apiURL is the course API root; tokenURL is the OAuth2 token endpoint.
-func (s *Service) WithURLs(apiURL, tokenURL string) *Service {
-	s.apiURL = apiURL
-	s.tokenURL = tokenURL
-	return s
-}
-
-// WithAccountURL overrides the account API base URL.
-func (s *Service) WithAccountURL(accountAPIURL string) *Service {
-	s.accountAPIURL = accountAPIURL
-	return s
-}
-
-func (s *Service) newAPIClient() *gencourse.APIClient {
-	tokenCfg := clientcredentials.Config{
-		ClientID:     s.clientID,
-		ClientSecret: s.clientSecret,
-		TokenURL:     s.tokenURL,
-		Scopes:       []string{"co-course.read"},
+	if c.account, err = account.NewClientWithResponses(base+"/co-auth/account/api", account.WithHTTPClient(httpClient)); err != nil {
+		return nil, err
 	}
-	oauthClient := tokenCfg.Client(context.Background())
-	oauthClient.Transport = &utcNormalizingTransport{base: oauthClient.Transport}
-
-	apiCfg := gencourse.NewConfiguration()
-	apiCfg.HTTPClient = oauthClient
-	apiCfg.Servers = gencourse.ServerConfigurations{{URL: s.apiURL}}
-	return gencourse.NewAPIClient(apiCfg)
-}
-
-func (s *Service) newAccountAPIClient() *genaccount.APIClient {
-	tokenCfg := clientcredentials.Config{
-		ClientID:     s.clientID,
-		ClientSecret: s.clientSecret,
-		TokenURL:     s.tokenURL,
-		Scopes:       []string{"co-account.read"},
+	if c.facilities, err = facilities.NewClientWithResponses(base+"/co-brm-core/facilities/api", facilities.WithHTTPClient(httpClient)); err != nil {
+		return nil, err
 	}
-	oauthClient := tokenCfg.Client(context.Background())
-	oauthClient.Transport = &utcNormalizingTransport{base: oauthClient.Transport}
-
-	apiCfg := genaccount.NewConfiguration()
-	apiCfg.HTTPClient = oauthClient
-	apiCfg.Servers = genaccount.ServerConfigurations{{URL: s.accountAPIURL}}
-	return genaccount.NewAPIClient(apiCfg)
+	if c.org, err = org.NewClientWithResponses(base+"/co-brm-core/org/api", org.WithHTTPClient(httpClient)); err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
-// fetchUsernames looks up the username for each personUID via the account API in batches.
-// It returns a map of personUID → username. Missing entries mean no account was found.
-func (s *Service) fetchUsernames(ctx context.Context, personUIDs []string) (map[string]string, error) {
-	client := s.newAccountAPIClient()
-	result := make(map[string]string, len(personUIDs))
+// check turns a non-200 response into an error naming the operation.
+func check(op string, resp *http.Response, body []byte) error {
+	if resp == nil {
+		return fmt.Errorf("%s: no response", op)
+	}
+	if resp.StatusCode == http.StatusOK {
+		return nil
+	}
+	var problem struct {
+		Title  string `json:"title"`
+		Detail string `json:"detail"`
+	}
+	if json.Unmarshal(body, &problem) == nil && (problem.Title != "" || problem.Detail != "") {
+		return fmt.Errorf("%s: HTTP %d: %s: %s", op, resp.StatusCode, problem.Title, problem.Detail)
+	}
+	// TUM's gateway answers an endpoint the client is not allowed through with an HTML
+	// "Nicht freigegeben" page and 503, which reads like an outage but is a permission.
+	if resp.StatusCode == http.StatusServiceUnavailable && strings.HasPrefix(resp.Header.Get("Content-Type"), "text/html") {
+		return fmt.Errorf("%s: HTTP 503: the endpoint is probably not released for this client", op)
+	}
+	return fmt.Errorf("%s: HTTP %d", op, resp.StatusCode)
+}
 
-	for i := 0; i < len(personUIDs); i += usernameBatchSize {
-		end := i + usernameBatchSize
-		if end > len(personUIDs) {
-			end = len(personUIDs)
-		}
-		batch := personUIDs[i:end]
-
-		page, _, err := client.UsersAPI.
-			UsersRestServiceGetUsers(ctx).
-			PersonUid(batch).
-			Execute()
+// collect follows nextCursor until the last page.
+func collect[T any](fetch func(cursor *string) (items *[]T, next *string, err error)) ([]T, error) {
+	var all []T
+	var cursor *string
+	for {
+		items, next, err := fetch(cursor)
 		if err != nil {
-			return nil, fmt.Errorf("fetch usernames batch %d: %w", i/usernameBatchSize, err)
+			return nil, err
 		}
-
-		for _, user := range page.Items {
-			if user.PersonUid == nil {
-				continue
-			}
-			// Use the first account that has a non-empty username.
-			for _, acc := range user.Accounts {
-				if acc.Username != nil && *acc.Username != "" {
-					result[*user.PersonUid] = *acc.Username
-					break
-				}
-			}
+		if items != nil {
+			all = append(all, *items...)
 		}
+		if next == nil || *next == "" {
+			return all, nil
+		}
+		cursor = next
 	}
-	return result, nil
 }
 
-// GetCourse fetches a single course by its identifier (e.g. CO course UID or numeric ID).
-func (s *Service) GetCourse(identifier string) (*model.Course, error) {
-	client := s.newAPIClient()
-
-	resource, _, err := client.CourseServiceAPI.
-		CourseRestServiceGetCourse(context.Background(), identifier).
-		Execute()
-	if err != nil {
-		return nil, fmt.Errorf("get course %q: %w", identifier, err)
+// batches splits ids into chunks of at most batchSize.
+func batches(ids []string) [][]string {
+	var out [][]string
+	for len(ids) > batchSize {
+		out = append(out, ids[:batchSize])
+		ids = ids[batchSize:]
 	}
-
-	return &model.Course{
-		UID:             resource.Uid,
-		Title:           resource.Title.Value,
-		SemesterKey:     resource.SemesterKey,
-		CourseTypeKey:   resource.CourseTypeKey,
-		OrganisationUID: resource.OrganisationUid,
-		SemesterHours:   resource.SemesterHours,
-	}, nil
+	if len(ids) > 0 {
+		out = append(out, ids)
+	}
+	return out
 }
 
-// GetCourseRegistrations fetches all registrations for the given course UID, including
-// participant claims (name, email, matriculation number) and their CAMPUSonline username
-// resolved via the account API.
-func (s *Service) GetCourseRegistrations(courseUID string) ([]model.CourseRegistration, error) {
-	client := s.newAPIClient()
+func ptr[T any](v T) *T { return &v }
 
-	result, _, err := client.CourseRegistrationServiceAPI.
-		CourseRegistrationRestServiceGetCourseRegistrations(context.Background()).
-		CourseUid([]string{courseUID}).
-		Claim([]gencourse.SelectableClaim{gencourse.SELECTABLECLAIM_CO_CLAIM_ALL}).
-		Execute()
-	if err != nil {
-		return nil, fmt.Errorf("get course registrations for %q: %w", courseUID, err)
+func deref[T any](p *T) T {
+	var zero T
+	if p == nil {
+		return zero
 	}
+	return *p
+}
 
-	registrations := make([]model.CourseRegistration, 0, len(result.Items))
-	personUIDs := make([]string, 0, len(result.Items))
-
-	for _, item := range result.Items {
-		reg := model.CourseRegistration{
-			UID:            item.Uid,
-			CourseUID:      item.CourseUid,
-			CourseGroupUID: item.CourseGroupUid,
-			PersonUID:      item.PersonUid,
-			LastModifiedAt: item.LastModifiedAt,
-		}
-		if claims := item.PersonClaims; claims != nil {
-			reg.GivenName = claims.GivenName
-			reg.Surname = claims.Surname
-			reg.MatriculationNr = claims.MatriculationNumber
-			if claims.EmailStudent != nil {
-				reg.Email = *claims.EmailStudent
-			}
-		}
-		registrations = append(registrations, reg)
-		personUIDs = append(personUIDs, item.PersonUid)
+// i18n picks the German text, as GoCast's course names are German, or else English.
+func i18n(v *map[string]string) string {
+	if v == nil {
+		return ""
 	}
-
-	usernames, err := s.fetchUsernames(context.Background(), personUIDs)
-	if err != nil {
-		return nil, fmt.Errorf("get usernames for course %q registrations: %w", courseUID, err)
+	if s := (*v)["de"]; s != "" {
+		return s
 	}
-	for i := range registrations {
-		registrations[i].Username = usernames[registrations[i].PersonUID]
-	}
-
-	return registrations, nil
+	return (*v)["en"]
 }

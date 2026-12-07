@@ -21,7 +21,7 @@ type LectureHall struct {
 	CameraType     CameraType `gorm:"not null; default:1"`
 	Streams        []Stream
 	CameraPresets  []CameraPreset
-	RoomID         int    // used by TUMOnline
+	RoomID         int    // the campus room UID, which the course import searches by
 	PwrCtrlIp      string // power control api for red live light
 	ExternalURL    string
 

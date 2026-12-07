@@ -40,7 +40,6 @@ import (
 	"github.com/TUM-Dev/gocast/pkg/uploads"
 	"github.com/TUM-Dev/gocast/pkg/voicegrpc"
 	"github.com/TUM-Dev/gocast/tools"
-	"github.com/TUM-Dev/gocast/tools/tum"
 	"github.com/TUM-Dev/gocast/voice-service/pb"
 	"github.com/TUM-Dev/gocast/web"
 )
@@ -307,7 +306,7 @@ func serveHttp(ctx context.Context, manager *runner_manager.Manager, camService 
 	api2Opts := []apiv2.Option{
 		apiv2.WithCamService(camService),
 		apiv2.WithPresetImageDir(tools.Cfg.Paths.Static),
-		apiv2.WithTUMOnline(tum.Catalog{Dao: dao.NewDaoWrapper()}),
+		apiv2.WithTUMOnline(campusSync()),
 		// Uploads land where v1 puts them, and section thumbnails go the way v1's do.
 		apiv2.WithMassStorage(tools.Cfg.Paths.Mass),
 		apiv2.WithVODStorage(tools.Cfg.Paths.Vod),
@@ -325,6 +324,9 @@ func serveHttp(ctx context.Context, manager *runner_manager.Manager, camService 
 	}
 	if subtitles != nil {
 		api2Opts = append(api2Opts, apiv2.WithSubtitleGenerator(subtitles, tools.Cfg.VoiceService.AuthToken))
+	}
+	if campusSync().Schedule != nil {
+		api2Opts = append(api2Opts, apiv2.WithCourseImporter(campusSync()))
 	}
 	api2Client := apiv2.New(dao.DB, api2Opts...)
 
@@ -383,7 +385,7 @@ func initCron(logger *slog.Logger, m *runner_manager.Manager, hub realtimehub.Hu
 	daoWrapper := dao.NewDaoWrapper()
 	tools.InitCronService()
 	// Fetch students every 12 hours
-	_ = tools.Cron.AddFunc("fetchCourses", tum.FetchCourses(daoWrapper), "0 */12 * * *")
+	_ = tools.Cron.AddFunc("fetchCourses", campusSync().FetchCourses, "0 */12 * * *")
 	// Collect livestream stats (viewers) every minute
 	_ = tools.Cron.AddFunc("collectStats", livestate.CollectStats(daoWrapper, hub), "0-59 * * * *")
 	_ = tools.Cron.AddFunc("triggerDueStreamsRunner", func() {
@@ -393,7 +395,7 @@ func initCron(logger *slog.Logger, m *runner_manager.Manager, hub realtimehub.Hu
 		}
 	}, "0-59 * * * *")
 	// update courses available
-	_ = tools.Cron.AddFunc("prefetchCourses", tum.PrefetchCourses(daoWrapper), "30 3 * * *")
+	_ = tools.Cron.AddFunc("prefetchCourses", campusSync().PrefetchCourses, "30 3 * * *")
 	// export data to meili search
 	_ = tools.Cron.AddFunc("exportToMeili", tools.NewMeiliExporter(daoWrapper).Export, "30 4 * * *")
 	// fetch live stream previews

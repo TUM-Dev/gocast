@@ -14,12 +14,12 @@ import (
 	"time"
 	"uuid"
 
-	campusonline "github.com/RBG-TUM/CAMPUSOnline"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	e "github.com/TUM-Dev/gocast/apiv2/errors"
 	protobuf "github.com/TUM-Dev/gocast/apiv2/protobuf/server"
 	"github.com/TUM-Dev/gocast/model"
+	"github.com/TUM-Dev/gocast/pkg/campus/campussync"
 	"github.com/TUM-Dev/gocast/tools"
 	"github.com/TUM-Dev/gocast/tools/tum"
 )
@@ -27,29 +27,22 @@ import (
 //go:embed template
 var courseImportTemplateFS embed.FS
 
-// campusScheduleClient is the subset of campusonline.CampusOnline this handler needs,
-// narrowed to an interface so tests can substitute a fake instead of reaching the real
-// TUMonline. *campusonline.CampusOnline satisfies it without change.
-type campusScheduleClient interface {
-	GetXCalOrg(from time.Time, until time.Time, orgID int) (campusonline.ICalendar, error)
-	EnrichCourse(courses []campusonline.Course) ([]campusonline.Course, error)
+// CourseImporter finds the courses to offer for import in the campus schedule of
+// GoCast's lecture halls. campussync.Service satisfies it; tests stand in a fake.
+type CourseImporter interface {
+	ImportCandidates(ctx context.Context, from, to time.Time, departmentID string) ([]campussync.ImportCourse, error)
 }
 
-// newCampusScheduleClient builds the campus client from the configured token. A var
-// so a test can point it at a fake without a real TUMonline token in config.yaml.
-//
-// todo figure out the right token to use rather than always the first configured one
-// -- carried over unchanged from api/courseimport.go.
-var newCampusScheduleClient = func() (campusScheduleClient, error) {
-	if len(tools.Cfg.Campus.Tokens) == 0 {
-		return nil, errors.New("no campus token configured")
-	}
-	return campusonline.New(tools.Cfg.Campus.Tokens[0], "")
+// WithCourseImporter enables the course import search. Without it the search answers 503.
+func WithCourseImporter(i CourseImporter) Option {
+	return func(a *API) { a.courseImporter = i }
 }
 
-// SearchCourseImportSchedule fetches the department's room schedule from TUMonline for
-// the given date range, groups it by course and enriches each with its contacts and
-// language, for an administrator to review before importing.
+var errNoCourseImport = errors.New("course import is not configured")
+
+// SearchCourseImportSchedule finds the department's courses with lectures in GoCast's
+// lecture halls in the given date range, with their contacts and language, for an
+// administrator to review before importing.
 func (a *API) SearchCourseImportSchedule(ctx context.Context, req *protobuf.CourseImportSearchRequest) (*protobuf.CourseImportSearchResponse, error) {
 	if req.GetFrom() == nil || req.GetTo() == nil {
 		return nil, e.WithStatus(http.StatusBadRequest, errors.New("both from and to are required"))
@@ -57,25 +50,14 @@ func (a *API) SearchCourseImportSchedule(ctx context.Context, req *protobuf.Cour
 	if req.GetDepartmentId() == 0 {
 		return nil, e.WithStatus(http.StatusBadRequest, errors.New("a department id is required"))
 	}
-
-	client, err := newCampusScheduleClient()
-	if err != nil {
-		a.log.Error("can't create campus client", "err", err)
-		return nil, e.WithStatus(http.StatusInternalServerError, err)
+	if a.courseImporter == nil {
+		return nil, e.WithStatus(http.StatusServiceUnavailable, errNoCourseImport)
 	}
 
-	ical, err := client.GetXCalOrg(req.GetFrom().AsTime(), req.GetTo().AsTime(), int(req.GetDepartmentId()))
+	courses, err := a.courseImporter.ImportCandidates(ctx, req.GetFrom().AsTime(), req.GetTo().AsTime(), strconv.Itoa(int(req.GetDepartmentId())))
 	if err != nil {
-		a.log.Error("can't fetch room schedule from TUMonline", "err", err)
-		return nil, e.WithStatus(http.StatusBadGateway, fmt.Errorf("fetching the schedule from TUMonline: %w", err))
-	}
-	ical.Filter()
-	ical.Sort()
-
-	courses, err := client.EnrichCourse(ical.GroupByCourse())
-	if err != nil {
-		a.log.Error("can't enrich courses with contacts from TUMonline", "err", err)
-		return nil, e.WithStatus(http.StatusBadGateway, fmt.Errorf("loading course contacts from TUMonline: %w", err))
+		a.log.Error("can't load the course import schedule", "err", err)
+		return nil, e.WithStatus(http.StatusBadGateway, fmt.Errorf("loading the schedule from TUMonline: %w", err))
 	}
 
 	out := make([]*protobuf.CourseImportCourse, 0, len(courses))
@@ -85,34 +67,36 @@ func (a *API) SearchCourseImportSchedule(ctx context.Context, req *protobuf.Cour
 	return &protobuf.CourseImportSearchResponse{Courses: out}, nil
 }
 
-func courseImportCourseMessage(course campusonline.Course) *protobuf.CourseImportCourse {
+func courseImportCourseMessage(course campussync.ImportCourse) *protobuf.CourseImportCourse {
 	events := make([]*protobuf.CourseImportEvent, 0, len(course.Events))
 	for _, event := range course.Events {
 		events = append(events, &protobuf.CourseImportEvent{
-			Start:    timestamppb.New(event.Start),
-			End:      timestamppb.New(event.End),
-			RoomName: event.RoomName,
+			Start: timestamppb.New(event.Start),
+			End:   timestamppb.New(event.End),
+			// The hall's full name, which importOneCourse looks the hall up by.
+			RoomName: event.Hall.FullName,
 			Comment:  event.Comment,
-			EventId:  event.EventID,
+			EventId:  event.ID,
 			Import:   true,
 		})
 	}
 	contacts := make([]*protobuf.CourseImportContact, 0, len(course.Contacts))
 	for _, contact := range course.Contacts {
 		contacts = append(contacts, &protobuf.CourseImportContact{
-			FirstName:   contact.FirstName,
-			LastName:    contact.LastName,
+			FirstName:   contact.GivenName,
+			LastName:    contact.Surname,
 			Email:       contact.Email,
 			Role:        contact.Role,
-			MainContact: contact.MainContact,
+			MainContact: contact.Main,
 		})
 	}
+	courseID, _ := strconv.Atoi(course.ID)
 	return &protobuf.CourseImportCourse{
 		Title: course.Title,
-		// Default to the TUMonline course id rather than the library's title-derived
-		// course.Slug, as the v1 page did since d04e1806. Admins can edit it before importing.
-		Slug:     strconv.Itoa(course.CourseID),
-		CourseId: int32(course.CourseID),
+		// Default to the TUMonline course id, as the v1 page did since d04e1806. Admins
+		// can edit it before importing.
+		Slug:     course.ID,
+		CourseId: int32(courseID),
 		Language: course.Language,
 		Import:   true,
 		Events:   events,

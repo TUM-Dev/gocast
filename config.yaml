@@ -18,17 +18,16 @@ auths:
   smppassword: password
   smpuser: username
 campus:
-  base: https://example.tum.de/api/v1/
-  campusProxy: # new services use this proxy from now on
-    host: campus-proxy.mm.rbg.tum.de
-    scheme: https
-  relevantOrgs: # 0 = all
-    - 14189 # institut für informatik
-    - 14178 # fakultät für mathematik
-    - 14179 # fakultät für physik
-  tokens:
-  - secret1
-  - secret2
+  # The CAMPUSonline OAuth client. Keep the real secret out of this file: set
+  # CAMPUS_CLIENT_ID and CAMPUS_CLIENT_SECRET instead. Without both, enrolment sync,
+  # course prefetching and course import are off.
+  clientID:
+  clientSecret:
+  # baseURL: https://campus.tum.de/tumonline/co
+  relevantOrgs: # course search lists these and their sub-organisations; 0 = all
+    - 53598 # department of computer science
+    - 53597 # department of mathematics
+    - 53217 # department of physics
 db:
   host: localhost
   port: 3306

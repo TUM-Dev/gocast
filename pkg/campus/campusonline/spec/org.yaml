@@ -1,0 +1,1457 @@
+---
+openapi: "3.1.0"
+info:
+  title: "org (Organisations)"
+  version: "6.0.0-b5cf333"
+  contact:
+    name: "CAMPUSonline"
+    url: "https://www.campusonline.at"
+    email: "campusonline@tugraz.at"
+  description: "The Organisation API offers information about persons and organisational\
+    \ units managed by CAMPUSonline."
+components:
+  securitySchemes:
+    co-service-account:
+      type: "oauth2"
+      flows:
+        clientCredentials:
+          scopes:
+            co-org.read: "With this scope you can read all org resources."
+            co-org.write: "With this scope you can write all org resources"
+          tokenUrl: "https://campus.tum.de/tumonline/co/co-brm-core/swagger/token"
+  schemas:
+    EmployeePersonPageResource:
+      type: "object"
+      deprecated: true
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/EmployeePersonResource"
+          description: "Results of this page. This will be an empty array if there\
+            \ are no results."
+        nextCursor:
+          type: "string"
+          description: "The cursor value which refers to the next page."
+        limit:
+          type: "integer"
+          format: "int32"
+          description: "The limit used for this page of results. This will be the\
+            \ same as the limit query parameter unless it exceeded the maximum value\
+            \ allowed for this API endpoint."
+    EmployeePersonResource:
+      type: "object"
+      deprecated: true
+      required:
+      - "uid"
+      - "givenName"
+      - "surname"
+      description: "A person who is employed by the education institute."
+      properties:
+        uid:
+          type: "string"
+          examples:
+          - "FF0B82455312A53A"
+          description: "Unique ID identifying exactly one person."
+        givenName:
+          type: "string"
+          examples:
+          - "Jane"
+          description: "Given name of a person."
+        surname:
+          type: "string"
+          examples:
+          - "Doe"
+          description: "Surname of a person."
+        titlePrefix:
+          type: "string"
+          examples:
+          - "DI"
+          description: "Academic titles that go before the name of the person."
+        titleSuffix:
+          type: "string"
+          examples:
+          - "BSc"
+          description: "Academic titles that come after the name of the person."
+    ErrorResource:
+      type: "object"
+      required:
+      - "type"
+      description: "All erroneous requests result in this CAMPUSonline specific error\
+        \ resource."
+      properties:
+        type:
+          type: "string"
+          format: "uri"
+          default: "about:blank"
+        title:
+          type: "string"
+        detail:
+          type: "string"
+        stackTrace:
+          type: "string"
+        instance:
+          type: "string"
+          format: "uri"
+        diagnosticContext:
+          type: "object"
+          additionalProperties:
+            type: "string"
+          description: "Contains error-specific values that place the general error\
+            \ message in a specific context (e.g. listing a specific course number)."
+        status:
+          type: "integer"
+          format: "int32"
+          examples:
+          - 503
+          description: "The http status code is included in the error resource."
+          exclusiveMaximum: 600
+          minimum: 100
+    ExternalOrganisationListResource:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/ExternalOrganisationResource"
+    ExternalOrganisationResource:
+      type: "object"
+      description: "Resource presenting an external organisation in CAMPUSonline"
+      properties:
+        uid:
+          type: "integer"
+          examples:
+          - 4
+          description: "The unique id of the external organisation."
+        name:
+          $ref: "#/components/schemas/I18nValueResource"
+          type: "object"
+          examples:
+          - "Example AG"
+          description: "The name of the external organisation."
+        key:
+          type: "string"
+          examples:
+          - "E4"
+          description: "The key of the external organisation."
+    I18nValueResource:
+      type: "object"
+      description: "Used for multilingual texts. It consists of a map where the key\
+        \ is Language.key from the Language enum and the value is the text in the\
+        \ corresponding language."
+      properties:
+        value:
+          type: "object"
+          additionalProperties:
+            type: "string"
+    LocalDate:
+      type: "string"
+      format: "date"
+      examples:
+      - "2022-03-10"
+    OrganisationAddressAdditionalInformationResource:
+      type: "object"
+      properties:
+        secretariatInformation:
+          type: "string"
+          description: "Information about the secretariat of the organisation."
+        libraryInformation:
+          type: "string"
+          description: "Information about the library of the organisation."
+        additionalInfoName:
+          type: "string"
+          description: "Name or title of the additional information field."
+        additionalInfo:
+          type: "string"
+          description: "Additional information content or details about the organisation."
+    OrganisationAddressResource:
+      type: "object"
+      properties:
+        street:
+          type: "string"
+          description: "The street part of the address."
+        city:
+          type: "string"
+          description: "The city part of the address."
+        postalCode:
+          type: "string"
+          description: "The postal code part of the address."
+        country:
+          type: "string"
+          description: "The country part of the address."
+    OrganisationContactInfoResource:
+      type: "object"
+      properties:
+        hasOwnAddress:
+          type: "string"
+          description: "Information whether the organisation has its own address."
+        sort:
+          type: "integer"
+          description: "Information about the sort value of the contact information."
+        key:
+          type: "string"
+          description: "Information about the key of the contact information."
+        fax:
+          type: "string"
+          description: "Information about the fax number of the contact information."
+        address:
+          $ref: "#/components/schemas/OrganisationAddressResource"
+          type: "object"
+          description: "The address part of the contact information."
+        tel:
+          type: "string"
+          description: "Information about the telephone number of the contact information."
+        email:
+          type: "string"
+          description: "Information about the email address of the contact information."
+        webLinks:
+          $ref: "#/components/schemas/OrganisationWebLinkResource"
+          type: "object"
+          description: "The weblinks part of the contact information."
+        additionalInformation:
+          $ref: "#/components/schemas/OrganisationAddressAdditionalInformationResource"
+          type: "object"
+          description: "The additional information of the organisation address."
+    OrganisationPageResource:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/OrganisationResource"
+          description: "List of results on this page. It is an empty list if there\
+            \ are no results."
+        nextCursor:
+          type: "string"
+          description: "Cursor value for the next page. Absent if no more results.\
+            \ Null with offset pagination, as cursor pagination is not used."
+        limit:
+          type: "integer"
+          format: "int32"
+          description: "Limit for results per page, as per the limit query parameter.\
+            \ Conforms to the maximum value allowed by this API."
+        offset:
+          type: "integer"
+          format: "int32"
+          description: "Offset for the results, as per the offset query parameter.\
+            \ With offset pagination, the nextCursor field is absent, indicating no\
+            \ cursor pagination."
+        sort:
+          type: "string"
+          description: "This value reflects the current sorting."
+        sortableFields:
+          type: "array"
+          items:
+            type: "string"
+          description: "All sortable fields that can be used in the sort query parameter."
+        totalCount:
+          type: "integer"
+          deprecated: true
+          format: "int64"
+          description: "Deprecated, use total. Total count for the results. With nextCursor\
+            \ pagination, the totalCount field is absent, indicating no offset pagination."
+        total:
+          type: "integer"
+          format: "int64"
+          description: "Total count for the results. With nextCursor pagination, the\
+            \ totalCount field is absent, indicating no offset pagination."
+    OrganisationResource:
+      type: "object"
+      description: "Resource representing organisations in CAMPUSonline."
+      properties:
+        name:
+          $ref: "#/components/schemas/I18nValueResource"
+          type: "object"
+          description: "The german and english name of the organisation."
+        code:
+          type: "string"
+          description: "Code of the organisation."
+        shortDescription:
+          $ref: "#/components/schemas/I18nValueResource"
+          type: "object"
+          description: "The short description of the organisation."
+        parentUid:
+          type: "string"
+          description: "Unique id of the parent organisation of the organisation."
+        type:
+          $ref: "#/components/schemas/OrganisationTypeResource"
+          type: "object"
+          description: "The organisation´s type."
+        groupKey:
+          type: "string"
+          description: "Acronym of the organisation group."
+        uid:
+          type: "string"
+          description: "Unique ID of the organisation."
+        path:
+          $ref: "#/components/schemas/I18nValueResource"
+          type: "object"
+          description: "The path from the root organisation to the organisation itself."
+        validFrom:
+          $ref: "#/components/schemas/LocalDate"
+          type: "string"
+          description: "Start date of validity of the organisation."
+        validTo:
+          $ref: "#/components/schemas/LocalDate"
+          type: "string"
+          description: "End date of validity of the organisation (omitted for open\
+            \ end)."
+        contactInfo:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/OrganisationContactInfoResource"
+          description: "List of addresses of the organisation. The address is retrieved\
+            \ through building and floor or through its own address."
+    OrganisationTypeResource:
+      type: "object"
+      description: "Resource representing organisation types in CAMPUSonline."
+      properties:
+        name:
+          $ref: "#/components/schemas/I18nValueResource"
+          type: "object"
+          description: "The german and english name of the organisation type."
+        uid:
+          type: "string"
+          description: "Unique ID of the organisation type."
+    OrganisationWebLinkResource:
+      type: "object"
+      properties:
+        webPageHref:
+          type: "string"
+          description: "The webpage of the organisation."
+        locationHref:
+          type: "string"
+          description: "The information about the location link of the organisation,\
+            \ used to locate the organisation in the maps application."
+        selfHref:
+          type: "string"
+          description: "The link to the organisation page."
+    PersonIdentifiersMappingResource:
+      type: "object"
+      description: "## Person Identifiers Mapping Resource\n\nThis resource is used\
+        \ to define mappings between different types of person identifiers.\n\n###\
+        \ Example\n- **Source Type**: \"CO_CLAIM_MATRICULATION_NUMBER\"\n- **Target\
+        \ Type**: \"CO_CLAIM_PERSON_UID\"\n- **Mappings**: {\"02130280\": \"234A532\"\
+        , \"02130281\": \"5345F32\"}\n"
+      properties:
+        sourceType:
+          type: "string"
+        targetType:
+          type: "string"
+        mappings:
+          type: "object"
+          additionalProperties:
+            type: "string"
+    PersonIdentifiersTypesListResource:
+      type: "object"
+      deprecated: true
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/PersonIdentifiersTypesResource"
+    PersonIdentifiersTypesResource:
+      type: "object"
+      deprecated: true
+      description: "A resource representing the identifiers of a person in CAMPUSonline."
+      properties:
+        key:
+          type: "string"
+          description: "The key for the identifier of an external system."
+        system:
+          type: "string"
+          description: "The name of the external system."
+        shortKey:
+          type: "string"
+        claim:
+          type: "string"
+    PersonOrganisationPageResource:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/PersonOrganisationResource"
+          description: "List of results on this page. It is an empty list if there\
+            \ are no results."
+        nextCursor:
+          type: "string"
+          description: "Cursor value for the next page. Absent if no more results.\
+            \ Null with offset pagination, as cursor pagination is not used."
+        limit:
+          type: "integer"
+          format: "int32"
+          description: "Limit for results per page, as per the limit query parameter.\
+            \ Conforms to the maximum value allowed by this API."
+        offset:
+          type: "integer"
+          format: "int32"
+          description: "Offset for the results, as per the offset query parameter.\
+            \ With offset pagination, the nextCursor field is absent, indicating no\
+            \ cursor pagination."
+        sort:
+          type: "string"
+          description: "This value reflects the current sorting."
+        sortableFields:
+          type: "array"
+          items:
+            type: "string"
+          description: "All sortable fields that can be used in the sort query parameter."
+        totalCount:
+          type: "integer"
+          deprecated: true
+          format: "int64"
+          description: "Deprecated, use total. Total count for the results. With nextCursor\
+            \ pagination, the totalCount field is absent, indicating no offset pagination."
+        total:
+          type: "integer"
+          format: "int64"
+          description: "Total count for the results. With nextCursor pagination, the\
+            \ totalCount field is absent, indicating no offset pagination."
+    PersonOrganisationResource:
+      type: "object"
+      required:
+      - "uid"
+      description: "Resource representing the relation between a person and an organisational\
+        \ unit in CAMPUSonline"
+      properties:
+        uid:
+          type: "string"
+          description: "Unique identifier of the resource"
+        organisationUid:
+          type: "string"
+          description: "The unique id of the organisation of the relation"
+        personUid:
+          type: "string"
+          description: "The unique id of the person of the relation"
+    PersonalClaimsPageResource:
+      type: "object"
+      deprecated: true
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/PersonalClaimsResource"
+          description: "List of results on this page. It is an empty list if there\
+            \ are no results."
+        nextCursor:
+          type: "string"
+          description: "Cursor value for the next page. Absent if no more results.\
+            \ Null with offset pagination, as cursor pagination is not used."
+        limit:
+          type: "integer"
+          format: "int32"
+          description: "Limit for results per page, as per the limit query parameter.\
+            \ Conforms to the maximum value allowed by this API."
+        offset:
+          type: "integer"
+          format: "int32"
+          description: "Offset for the results, as per the offset query parameter.\
+            \ With offset pagination, the nextCursor field is absent, indicating no\
+            \ cursor pagination."
+        sort:
+          type: "string"
+          description: "This value reflects the current sorting."
+        sortableFields:
+          type: "array"
+          items:
+            type: "string"
+          description: "All sortable fields that can be used in the sort query parameter."
+        totalCount:
+          type: "integer"
+          deprecated: true
+          format: "int64"
+          description: "Deprecated, use total. Total count for the results. With nextCursor\
+            \ pagination, the totalCount field is absent, indicating no offset pagination."
+        total:
+          type: "integer"
+          format: "int64"
+          description: "Total count for the results. With nextCursor pagination, the\
+            \ totalCount field is absent, indicating no offset pagination."
+    PersonalClaimsResource:
+      type: "object"
+      deprecated: true
+      required:
+      - "uid"
+      - "givenName"
+      - "surname"
+      - "dateOfBirth"
+      - "matriculationNumber"
+      description: "A person with its claims. Claims can also be empty, if they were\
+        \ not selected or the client\nhas not the appropriate scope."
+      properties:
+        uid:
+          type: "string"
+          examples:
+          - "FF0B82455312A53A"
+          description: "Unique ID identifying exactly one person."
+        givenName:
+          type: "string"
+          examples:
+          - "Jane"
+          description: "Given name of a person."
+        surname:
+          type: "string"
+          examples:
+          - "Doe"
+          description: "Surname of a person."
+        titlePrefix:
+          type: "string"
+          examples:
+          - "DI"
+          description: "Academic titles that go before the name of the person."
+        titleSuffix:
+          type: "string"
+          examples:
+          - "BSc"
+          description: "Academic titles that come after the name of the person."
+        claims:
+          type: "array"
+          uniqueItems: true
+          items:
+            type: "string"
+          description: "All selected claims which are present and filled correctly\
+            \ in this selective person resource."
+        dateOfBirth:
+          $ref: "#/components/schemas/LocalDate"
+          type: "string"
+          examples:
+          - "03.06.1998"
+          description: "When is the person born."
+        matriculationNumber:
+          type: "string"
+          examples:
+          - "20130280"
+          description: "The matriculation number of a person, if the person is also\
+            \ a student."
+    PublicPersonPageResource:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/PublicPersonResource"
+          description: "Results of this page. This will be an empty array if there\
+            \ are no results."
+        nextCursor:
+          type: "string"
+          description: "The cursor value which refers to the next page."
+        limit:
+          type: "integer"
+          format: "int32"
+          description: "The limit used for this page of results. This will be the\
+            \ same as the limit query parameter unless it exceeded the maximum value\
+            \ allowed for this API endpoint."
+    PublicPersonResource:
+      type: "object"
+      required:
+      - "uid"
+      - "givenName"
+      - "surname"
+      description: "Public claims of a natural person."
+      properties:
+        uid:
+          type: "string"
+          examples:
+          - "FF0B82455312A53A"
+          description: "Unique ID identifying exactly one person."
+        givenName:
+          type: "string"
+          examples:
+          - "Jane"
+          description: "Given name of a person."
+        surname:
+          type: "string"
+          examples:
+          - "Doe"
+          description: "Surname of a person."
+        titlePrefix:
+          type: "string"
+          examples:
+          - "DI"
+          description: "Academic titles that go before the name of the person."
+        titleSuffix:
+          type: "string"
+          examples:
+          - "BSc"
+          description: "Academic titles that come after the name of the person."
+    SelectedOrganisationsListResource:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/SelectedOrganisationsResource"
+    SelectedOrganisationsResource:
+      type: "object"
+      description: "Resource presenting the unique id of the organisation of the relation"
+      properties:
+        key:
+          type: "string"
+          description: "The key of the organisation of the relation"
+        organisationUids:
+          type: "array"
+          items:
+            type: "string"
+          description: "The unique id of the organisation of the relation"
+    UsergroupServiceAttributesResource:
+      type: "object"
+      deprecated: true
+      properties:
+        service:
+          type: "string"
+        key:
+          type: "string"
+        value:
+          type: "string"
+tags:
+- name: "External Organisations Service"
+  description: "API for retrieving information about external organisations. The scope\
+    \ `co-org.read` is deprecated. Use `co-org-only.read` instead."
+  x-audience: "external-public"
+- name: "Organisations Service"
+  description: "API for retrieving information about organisations. The scope `co-org.read`\
+    \ is deprecated. Use `co-org-only.read` instead."
+  x-audience: "external-public"
+- name: "Selected Organisations Service"
+  description: "API for retrieving information about selected organisations. The scope\
+    \ `co-org.read` is deprecated. Use `co-org-only.read` instead."
+  x-audience: "external-public"
+- name: "ZZZ Attribute Service"
+  description: "API for retrieving information about usergroup service attributes"
+  x-audience: "external-public"
+- name: "ZZZ Employee Service"
+  description: "API for retrieving personal data of employees"
+  x-audience: "external-public"
+- name: "ZZZ Person Identifiers Service"
+  description: "API for retrieving different identifiers of the persons stored by\
+    \ CAMPUSonline."
+  x-audience: "external-public"
+- name: "ZZZ Person Service"
+  description: "API for retrieving personal data of all kind of natural persons (employee,\
+    \ student, external)."
+  x-audience: "external-public"
+- name: "ZZZ Person-Organisations Service"
+  description: "API for information for relations between persons and organisations.The\
+    \ scope `co-org.read` is deprecated. Use `co-org-only.read` instead."
+  x-audience: "external-public"
+- name: "ZZZ Personal Claims"
+  description: "API for retrieving personal data of all kind of natural persons (employee,\
+    \ student, external)."
+  x-audience: "external-public"
+paths:
+  /attributes:
+    get:
+      summary: "Deprecated since 08.09.2024, use `/account/api/user-account-attributes`\
+        \ from the `account api` instead."
+      deprecated: true
+      tags:
+      - "ZZZ Attribute Service"
+      parameters:
+      - description: "The key of the attribute."
+        example: "POST_LOGIN_TARGET_URL"
+        required: true
+        name: "attribute_key"
+        in: "query"
+        schema:
+          type: "string"
+          pattern: "\\S"
+      - description: "Profile key of the user"
+        example: "STAFF"
+        required: true
+        name: "profile_key"
+        in: "query"
+        schema:
+          type: "string"
+          pattern: "\\S"
+      - description: "The key of the service."
+        example: "CO"
+        required: true
+        name: "service_key"
+        in: "query"
+        schema:
+          type: "string"
+          pattern: "\\S"
+      responses:
+        default:
+          description: "Error occurred - see status code and problem object for more\
+            \ information."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResource"
+        "200":
+          description: "A service attribute for a given profile."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsergroupServiceAttributesResource"
+      security:
+      - co-service-account:
+        - "co-org.read"
+      x-audience: "external-public"
+      x-scopes:
+      - "co-org.read"
+      description: "Scopes: [co-org.read]"
+  /employee-persons:
+    get:
+      summary: "Deprecated since 08.09.2024, use `/pers/api/personal-claims` from\
+        \ the `pers api` instead."
+      deprecated: true
+      tags:
+      - "ZZZ Employee Service"
+      parameters:
+      - description: "Kennzeichnung in der Response, dass es noch weitere Einträge\
+          \ gibt, die abgerufen werden können. (Entspricht der \"Page\")"
+        name: "cursor"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "Anzahl der zurückgelieferten Einträge je Page"
+        name: "limit"
+        in: "query"
+        schema:
+          type: "integer"
+          format: "int32"
+      - name: "person_uid"
+        in: "query"
+        schema:
+          type: "array"
+          items:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeePersonPageResource"
+      security:
+      - co-service-account:
+        - "co-org.read"
+      x-audience: "external-public"
+      x-scopes:
+      - "co-org.read"
+      description: "Scopes: [co-org.read]"
+  /employee-persons/{person-uid}:
+    get:
+      summary: "Deprecated since 08.09.2024, use `/pers/api/personal-claims` from\
+        \ the `pers api` instead."
+      deprecated: true
+      tags:
+      - "ZZZ Employee Service"
+      parameters:
+      - description: "UID of the person whose employee dataset should be returned."
+        example: "FF0B82455312A53A"
+        required: true
+        name: "person-uid"
+        in: "path"
+        schema:
+          type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeePersonResource"
+      security:
+      - co-service-account:
+        - "co-org.read"
+      x-audience: "external-public"
+      x-scopes:
+      - "co-org.read"
+      description: "Scopes: [co-org.read]"
+  /external-organisations:
+    get:
+      summary: "Returns a list of all external organisations or filtered external\
+        \ organisations, if defined/filtered by `uids`"
+      tags:
+      - "External Organisations Service"
+      parameters:
+      - description: "Optional UIDs of one or more external organisations, which should\
+          \ be returned. Can be used to filter external organisations result.\n"
+        required: false
+        name: "uid"
+        in: "query"
+        schema:
+          type: "array"
+          items:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExternalOrganisationListResource"
+      security:
+      - co-service-account:
+        - "co-org-only.read"
+      x-audience: "external-public"
+      x-scopes:
+      - "co-org-only.read"
+      description: "Scopes: [co-org-only.read]"
+  /organisations:
+    get:
+      summary: "Returns a limited number of all organisations."
+      tags:
+      - "Organisations Service"
+      parameters:
+      - description: "Parameter used to navigate through the pages of the current\
+          \ QueryPageResource. To move to the next page, the value of this parameter\
+          \ should be the ‘nextCursor' field from the previous QueryPageResource.\
+          \ If there are no more pages, ‘nextCursor’ will be empty. Note: When the\
+          \ ‘offset’ or ‘sort’ parameters are used, no ‘nextCursor’ will be calculated,\
+          \ as offset-based paging is used instead of cursor-based paging."
+        name: "cursor"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "if `exclude_virtual=true` then omit organisations that belong\
+          \ to the OrganisationGroup \"VO\".\n"
+        name: "exclude_virtual"
+        in: "query"
+        schema:
+          type: "boolean"
+      - description: "if `include_contact=true` then return contact information about\
+          \ organisations."
+        name: "include_contact"
+        in: "query"
+        schema:
+          type: "boolean"
+      - description: "Specifies the maximum number of results to return per page and\
+          \ is essential for controlling pagination size."
+        example: 1000
+        name: "limit"
+        in: "query"
+        schema:
+          type: "integer"
+          format: "int32"
+      - description: "The starting index for the page of results. If not specified,\
+          \ defaults to the beginning. Using this parameter disables cursor pagination."
+        name: "offset"
+        in: "query"
+        schema:
+          type: "integer"
+          format: "int32"
+      - description: "if `only_active=true` then return only active organisations."
+        name: "only_active"
+        in: "query"
+        schema:
+          type: "boolean"
+      - description: "Allows for sophisticated sorting of query results. It's structured\
+          \ as a comma-separated list, where each element specifies a field to sort\
+          \ by, optionally prefixed with a + or - to denote an ascending or descending\
+          \ order, respectively. By default, sorting is done in ascending order if\
+          \ no prefix is used. Additionally, the handling of null values can be customised\
+          \ by appending -nl (Nulls Last) or -nf (Nulls First) to each field."
+        name: "sort"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "List of organisation UIDs that determines which organisation\
+          \ results should be retrieved."
+        name: "uid"
+        in: "query"
+        schema:
+          type: "array"
+          items:
+            type: "string"
+      responses:
+        default:
+          description: "Error occurred - see status code and problem object for more\
+            \ information."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResource"
+        "200":
+          description: "All organisations beginning at `cursor` and limited by `limit`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganisationPageResource"
+      security:
+      - co-service-account:
+        - "co-org-only.read"
+      x-audience: "external-public"
+      x-scopes:
+      - "co-org-only.read"
+      description: "Scopes: [co-org-only.read]"
+  /organisations/active-organisations:
+    get:
+      summary: "Deprecated since 23.09.2024, use `/org/api/organisations?exclude_virtual=true&only_active=true`\
+        \ instead. Returns all active organisations excluding virtual organisations."
+      deprecated: true
+      tags:
+      - "Organisations Service"
+      parameters:
+      - description: "Parameter used to navigate through the pages of the current\
+          \ QueryPageResource. To move to the next page, the value of this parameter\
+          \ should be the ‘nextCursor' field from the previous QueryPageResource.\
+          \ If there are no more pages, ‘nextCursor’ will be empty. Note: When the\
+          \ ‘offset’ or ‘sort’ parameters are used, no ‘nextCursor’ will be calculated,\
+          \ as offset-based paging is used instead of cursor-based paging."
+        name: "cursor"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "Specifies the maximum number of results to return per page and\
+          \ is essential for controlling pagination size."
+        example: 1000
+        name: "limit"
+        in: "query"
+        schema:
+          type: "integer"
+          format: "int32"
+      - description: "The starting index for the page of results. If not specified,\
+          \ defaults to the beginning. Using this parameter disables cursor pagination."
+        name: "offset"
+        in: "query"
+        schema:
+          type: "integer"
+          format: "int32"
+      - description: "Allows for sophisticated sorting of query results. It's structured\
+          \ as a comma-separated list, where each element specifies a field to sort\
+          \ by, optionally prefixed with a + or - to denote an ascending or descending\
+          \ order, respectively. By default, sorting is done in ascending order if\
+          \ no prefix is used. Additionally, the handling of null values can be customised\
+          \ by appending -nl (Nulls Last) or -nf (Nulls First) to each field."
+        name: "sort"
+        in: "query"
+        schema:
+          type: "string"
+      responses:
+        default:
+          description: "Error occurred - see status code and problem object for more\
+            \ information."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResource"
+        "200":
+          description: "All active organisations beginning at `offset` and limited\
+            \ by `limit`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganisationPageResource"
+      security:
+      - co-service-account:
+        - "co-org-only.read"
+      x-audience: "external-public"
+      x-scopes:
+      - "co-org-only.read"
+      description: "Scopes: [co-org-only.read]"
+  /organisations/{uid}:
+    get:
+      summary: "Returns the specified organisation."
+      deprecated: true
+      tags:
+      - "Organisations Service"
+      parameters:
+      - description: "Unique ID of the organisation."
+        required: true
+        name: "uid"
+        in: "path"
+        schema:
+          type: "string"
+      responses:
+        default:
+          description: "Error occurred - see status code and problem object for more\
+            \ information."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResource"
+        "200":
+          description: "Organisation with the specified UID."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganisationResource"
+        "404":
+          description: "Organisation with this 'uid' does not exist."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResource"
+      security:
+      - co-service-account:
+        - "co-org-only.read"
+      x-audience: "external-public"
+      x-scopes:
+      - "co-org-only.read"
+      description: "Scopes: [co-org-only.read]"
+  /person-identifiers/mappings/{source-type}/{target-type}:
+    get:
+      summary: "Deprecated since 08.09.2024, use `/pers/api/person-identifiers/mappings`\
+        \ from the `pers api` instead."
+      deprecated: true
+      tags:
+      - "ZZZ Person Identifiers Service"
+      parameters:
+      - description: "The type of the identifier from which the mapping will originate.\n\
+          This must be a valid identifier type that can be obtained from the /person-identifiers/types\
+          \ endpoint.\nIt specifies the original type of the personal identifier (UID)\
+          \ that needs to be mapped.\n"
+        example: "CO.PERSON_UID"
+        required: true
+        name: "source-type"
+        in: "path"
+        schema:
+          type: "string"
+      - description: "The type of the identifier to which the mapping will be directed.\n\
+          This must be a valid identifier type that can be obtained from the /person-identifiers/types\
+          \ endpoint.\nIt specifies the target type of the personal identifier (UID)\
+          \ that the original identifier will be mapped to.\n"
+        example: "CO.STUDENT_PERSON"
+        required: true
+        name: "target-type"
+        in: "path"
+        schema:
+          type: "string"
+      - name: "external_key"
+        in: "query"
+        schema:
+          type: "string"
+      - name: "external_system_key"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "An array of unique personal identifiers (UIDs) that need to\
+          \ be mapped from the source-type to the target-type.\nThese UIDs represent\
+          \ the individuals whose identifiers are being transformed.\n"
+        example: "9228A60B1BCBFE18"
+        required: true
+        name: "uid"
+        in: "query"
+        schema:
+          type: "array"
+          uniqueItems: true
+          items:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonIdentifiersMappingResource"
+      security:
+      - co-service-account:
+        - "co-org.read"
+      x-audience: "external-public"
+      x-scopes:
+      - "co-org.read"
+      description: "Scopes: [co-org.read]"
+    post:
+      summary: "Deprecated since 08.09.2024, use `/pers/api/person-identifiers/mappings`\
+        \ from the `pers api` instead."
+      deprecated: true
+      tags:
+      - "ZZZ Person Identifiers Service"
+      parameters:
+      - description: "The type of the identifier from which the mapping will originate.\n\
+          This must be a valid identifier type that can be obtained from the /person-identifiers/types\
+          \ endpoint.\nIt specifies the original type of the personal identifier (UID)\
+          \ that needs to be mapped.\n"
+        example: "CO.PERSON_UID"
+        required: true
+        name: "source-type"
+        in: "path"
+        schema:
+          type: "string"
+      - description: "The type of the identifier to which the mapping will be directed.\n\
+          This must be a valid identifier type that can be obtained from the /person-identifiers/types\
+          \ endpoint.\nIt specifies the target type  of the personal identifier (UID)\
+          \ that the original identifier will be mapped to.\n"
+        example: "CO.STUDENT_PERSON"
+        required: true
+        name: "target-type"
+        in: "path"
+        schema:
+          type: "string"
+      - name: "external_key"
+        in: "query"
+        schema:
+          type: "string"
+      - name: "external_system_key"
+        in: "query"
+        schema:
+          type: "string"
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: "object"
+              properties:
+                uid:
+                  type: "array"
+                  uniqueItems: true
+                  items:
+                    type: "string"
+            encoding:
+              uid:
+                explode: true
+                style: "form"
+        required: true
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonIdentifiersMappingResource"
+      security:
+      - co-service-account:
+        - "co-org.read"
+      x-audience: "external-public"
+      x-scopes:
+      - "co-org.read"
+      description: "Scopes: [co-org.read]"
+  /person-identifiers/types:
+    get:
+      summary: "Retrieve valid personal identifier types."
+      description: "Scopes: [co-org.read]\nThis endpoint retrieves the list of valid\
+        \ personal identifier types\nthat can be used as source-type and target-type\
+        \ for mapping personal identifiers.\n"
+      deprecated: true
+      tags:
+      - "ZZZ Person Identifiers Service"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonIdentifiersTypesListResource"
+      security:
+      - co-service-account:
+        - "co-org.read"
+      x-audience: "external-public"
+      x-scopes:
+      - "co-org.read"
+  /person-organisations:
+    get:
+      summary: "Deprecated since 10.04.2026 use /pers/api/person-roles from the `pers\
+        \ api` instead."
+      deprecated: true
+      tags:
+      - "ZZZ Person-Organisations Service"
+      parameters:
+      - description: "Parameter used to navigate through the pages of the current\
+          \ QueryPageResource. To move to the next page, the value of this parameter\
+          \ should be the ‘nextCursor' field from the previous QueryPageResource.\
+          \ If there are no more pages, ‘nextCursor’ will be empty. Note: When the\
+          \ ‘offset’ or ‘sort’ parameters are used, no ‘nextCursor’ will be calculated,\
+          \ as offset-based paging is used instead of cursor-based paging."
+        name: "cursor"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "Specifies the maximum number of results to return per page and\
+          \ is essential for controlling pagination size."
+        example: 1000
+        name: "limit"
+        in: "query"
+        schema:
+          type: "integer"
+          format: "int32"
+      - description: "The starting index for the page of results. If not specified,\
+          \ defaults to the beginning. Using this parameter disables cursor pagination."
+        name: "offset"
+        in: "query"
+        schema:
+          type: "integer"
+          format: "int32"
+      - description: "Uids of all organisations which relations will be returned (mutually\
+          \ exclusive with `person_uid`)"
+        name: "organisation_uid"
+        in: "query"
+        schema:
+          type: "array"
+          items:
+            type: "string"
+      - description: "Uids of all persons whose relations will be returned (mutually\
+          \ exclusive with `organization_uid`)"
+        name: "person_uid"
+        in: "query"
+        schema:
+          type: "array"
+          items:
+            type: "string"
+      - description: "Allows for sophisticated sorting of query results. It's structured\
+          \ as a comma-separated list, where each element specifies a field to sort\
+          \ by, optionally prefixed with a + or - to denote an ascending or descending\
+          \ order, respectively. By default, sorting is done in ascending order if\
+          \ no prefix is used. Additionally, the handling of null values can be customised\
+          \ by appending -nl (Nulls Last) or -nf (Nulls First) to each field."
+        name: "sort"
+        in: "query"
+        schema:
+          type: "string"
+      responses:
+        default:
+          description: "Error occurred - see status code and problem object for more\
+            \ information."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResource"
+        "200":
+          description: "All person-organisations relations filtered by persons or\
+            \ organisations"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonOrganisationPageResource"
+      security:
+      - co-service-account:
+        - "co-org-only.read"
+      x-audience: "external-public"
+      x-scopes:
+      - "co-org-only.read"
+      description: "Scopes: [co-org-only.read]"
+  /personal-claims:
+    get:
+      summary: "Returns the selected personal data of a person."
+      deprecated: true
+      tags:
+      - "ZZZ Personal Claims"
+      parameters:
+      - description: "Comma separated list of claims which should be selected.\nIf\
+          \ nothing is specified only the uid of the person is selected."
+        example: "co-claim-name,co-claim-title"
+        name: "claims"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "Parameter used to navigate through the pages of the current\
+          \ QueryPageResource. To move to the next page, the value of this parameter\
+          \ should be the ‘nextCursor' field from the previous QueryPageResource.\
+          \ If there are no more pages, ‘nextCursor’ will be empty. Note: When the\
+          \ ‘offset’ or ‘sort’ parameters are used, no ‘nextCursor’ will be calculated,\
+          \ as offset-based paging is used instead of cursor-based paging."
+        name: "cursor"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "The given name for which filtering should be applied."
+        name: "given_name_like"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "Specifies the maximum number of results to return per page and\
+          \ is essential for controlling pagination size."
+        example: 1000
+        name: "limit"
+        in: "query"
+        schema:
+          type: "integer"
+          format: "int32"
+      - description: "The starting index for the page of results. If not specified,\
+          \ defaults to the beginning. Using this parameter disables cursor pagination."
+        name: "offset"
+        in: "query"
+        schema:
+          type: "integer"
+          format: "int32"
+      - description: "A list of person UIDs for which filtering should be applied.\
+          \ Maximum 50 UIDs allowed."
+        name: "person_uid"
+        in: "query"
+        schema:
+          type: "array"
+          maxItems: 50
+          items:
+            type: "string"
+      - description: "Allows for sophisticated sorting of query results. It's structured\
+          \ as a comma-separated list, where each element specifies a field to sort\
+          \ by, optionally prefixed with a + or - to denote an ascending or descending\
+          \ order, respectively. By default, sorting is done in ascending order if\
+          \ no prefix is used. Additionally, the handling of null values can be customised\
+          \ by appending -nl (Nulls Last) or -nf (Nulls First) to each field."
+        name: "sort"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "The surname for which filtering should be applied."
+        name: "surname_like"
+        in: "query"
+        schema:
+          type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonalClaimsPageResource"
+      security:
+      - co-service-account:
+        - "co-org.read"
+      x-audience: "external-public"
+      x-scopes:
+      - "co-org.read"
+      description: "Scopes: [co-org.read]"
+  /personal-claims/{person-uid}:
+    get:
+      summary: "Returns the selected personal data of a single person."
+      deprecated: true
+      tags:
+      - "ZZZ Personal Claims"
+      parameters:
+      - description: "UID of the person whose dataset should be returned."
+        example: "FF0B82455312A53A"
+        required: true
+        name: "person-uid"
+        in: "path"
+        schema:
+          type: "string"
+      - description: "Comma separated list of claims which should be selected.\nIf\
+          \ nothing is specified only the uid of the person is selected."
+        example: "co-claim-name,co-claim-title,co-claim-date-of-birth"
+        name: "claims"
+        in: "query"
+        schema:
+          type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonalClaimsResource"
+      security:
+      - co-service-account:
+        - "co-org.read"
+      x-audience: "external-public"
+      x-scopes:
+      - "co-org.read"
+      description: "Scopes: [co-org.read]"
+  /public-persons:
+    get:
+      summary: "Deprecated since 08.09.2024, use `/pers/api/personal-claims` from\
+        \ the `pers api` instead."
+      deprecated: true
+      tags:
+      - "ZZZ Person Service"
+      parameters:
+      - description: "Kennzeichnung in der Response, dass es noch weitere Einträge\
+          \ gibt, die abgerufen werden können. (Entspricht der \"Page\")"
+        name: "cursor"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "The given name for which filtering should be applied."
+        name: "given_name_like"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "Anzahl der zurückgelieferten Einträge je Page"
+        name: "limit"
+        in: "query"
+        schema:
+          type: "integer"
+          format: "int32"
+      - description: "A list of person UIDs for which filtering should be applied.\
+          \ Maximum 50 UIDs allowed."
+        name: "person_uid"
+        in: "query"
+        schema:
+          type: "array"
+          maxItems: 50
+          items:
+            type: "string"
+      - description: "The surname for which filtering should be applied."
+        name: "surname_like"
+        in: "query"
+        schema:
+          type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicPersonPageResource"
+      security:
+      - co-service-account:
+        - "co-org.read"
+      x-audience: "external-public"
+      x-scopes:
+      - "co-org.read"
+      description: "Scopes: [co-org.read]"
+  /public-persons/{person-uid}:
+    get:
+      summary: "Deprecated since 08.09.2024, use `/pers/api/personal-claims` from\
+        \ the `pers api` instead."
+      deprecated: true
+      tags:
+      - "ZZZ Person Service"
+      parameters:
+      - description: "UID of the person whose dataset should be returned."
+        example: "FF0B82455312A53A"
+        required: true
+        name: "person-uid"
+        in: "path"
+        schema:
+          type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicPersonResource"
+      security:
+      - co-service-account:
+        - "co-org.read"
+      x-audience: "external-public"
+      x-scopes:
+      - "co-org.read"
+      description: "Scopes: [co-org.read]"
+  /selected-organisation-uids:
+    get:
+      summary: "Returns a list of uids of active organisations with given key."
+      tags:
+      - "Selected Organisations Service"
+      parameters:
+      - description: "The key of the organisation of the relation"
+        example: "MYKEY"
+        required: true
+        name: "key"
+        in: "query"
+        schema:
+          type: "string"
+      responses:
+        default:
+          description: "Error occurred - see status code and problem object for more\
+            \ information."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResource"
+        "200":
+          description: "All uids of active organisations with given key."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelectedOrganisationsListResource"
+        "404":
+          description: "Organisation with this 'uid' does not exist."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResource"
+      security:
+      - co-service-account:
+        - "co-org-only.read"
+      x-audience: "external-public"
+      x-scopes:
+      - "co-org-only.read"
+      description: "Scopes: [co-org-only.read]"
+servers:
+- url: "https://campus.tum.de/tumonline/co/co-brm-core/org/api"

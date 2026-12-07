@@ -1,0 +1,8 @@
+package: facilities
+generate:
+  models: true
+  client: true
+output: facilities/facilities.gen.go
+output-options:
+  include-tags:
+    - Rooms Service
