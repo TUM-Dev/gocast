@@ -34,12 +34,7 @@ func (c *Client) RoomEvents(ctx context.Context, roomIDs []string, from, to time
 		if err != nil {
 			return nil, err
 		}
-		// The filter works on whole days; trim to the exact range.
-		for _, e := range c.toEvents(found) {
-			if e.End.After(from) && !e.Start.After(to) {
-				events = append(events, e)
-			}
-		}
+		events = append(events, c.toEvents(found)...)
 	}
 	return events, nil
 }
@@ -52,7 +47,7 @@ func (c *Client) findAppointments(ctx context.Context, params appointment.Appoin
 		if err != nil {
 			return nil, nil, fmt.Errorf("find appointments: %w", err)
 		}
-		if err := check("find appointments", resp.HTTPResponse, resp.Body); err != nil {
+		if err := check("find appointments", resp.HTTPResponse, resp.Body, resp.JSON200 != nil); err != nil {
 			return nil, nil, err
 		}
 		return resp.JSON200.Items, resp.JSON200.NextCursor, nil
@@ -109,7 +104,7 @@ func (c *Client) Rooms(ctx context.Context, ids []string) ([]campus.Room, error)
 			if err != nil {
 				return nil, nil, fmt.Errorf("get rooms: %w", err)
 			}
-			if err := check("get rooms", resp.HTTPResponse, resp.Body); err != nil {
+			if err := check("get rooms", resp.HTTPResponse, resp.Body, resp.JSON200 != nil); err != nil {
 				return nil, nil, err
 			}
 			return resp.JSON200.Items, resp.JSON200.NextCursor, nil

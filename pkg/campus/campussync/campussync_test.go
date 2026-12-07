@@ -140,6 +140,19 @@ func TestImportCandidates(t *testing.T) {
 		assert.True(t, c.Contacts[0].Main && c.Contacts[1].Main, "with no main lecturer, everyone is told")
 	})
 
+	t.Run("offers a course without contacts when they fail to load", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		hallsDao := mock_dao.NewMockLectureHallsDao(ctrl)
+		hallsDao.EXPECT().GetAllLectureHalls().Return(halls)
+		s := service(fake(), dao.DaoWrapper{LectureHallsDao: hallsDao})
+		s.Staff = failingStaff{}
+
+		got, err := s.ImportCandidates(context.Background(), from, to, "53598")
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Empty(t, got[0].Contacts)
+	})
+
 	t.Run("needs a hall with a room", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		hallsDao := mock_dao.NewMockLectureHallsDao(ctrl)
@@ -154,4 +167,10 @@ func TestImportCandidates(t *testing.T) {
 		_, err := Service{Log: slog.Default()}.ImportCandidates(context.Background(), from, to, "53598")
 		assert.ErrorIs(t, err, ErrNoImport)
 	})
+}
+
+type failingStaff struct{}
+
+func (failingStaff) Contacts(context.Context, string) ([]campus.Contact, error) {
+	return nil, errors.New("account API is down")
 }

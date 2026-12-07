@@ -38,7 +38,7 @@ func (c *Client) Participants(ctx context.Context, courseID string) ([]campus.Pe
 	if err != nil {
 		return nil, fmt.Errorf("get registrations of %s: %w", courseID, err)
 	}
-	if err := check("get registrations of "+courseID, resp.HTTPResponse, resp.Body); err != nil {
+	if err := check("get registrations of "+courseID, resp.HTTPResponse, resp.Body, resp.JSON200 != nil); err != nil {
 		return nil, err
 	}
 
@@ -65,7 +65,7 @@ func (c *Client) Contacts(ctx context.Context, courseID string) ([]campus.Contac
 	if err != nil {
 		return nil, fmt.Errorf("get lectureships of %s: %w", courseID, err)
 	}
-	if err := check("get lectureships of "+courseID, resp.HTTPResponse, resp.Body); err != nil {
+	if err := check("get lectureships of "+courseID, resp.HTTPResponse, resp.Body, resp.JSON200 != nil); err != nil {
 		return nil, err
 	}
 
@@ -138,7 +138,7 @@ func (c *Client) accounts(ctx context.Context, personIDs []string) (map[string]c
 			if err != nil {
 				return fmt.Errorf("search accounts: %w", err)
 			}
-			if err := check("search accounts", resp.HTTPResponse, resp.Body); err != nil {
+			if err := check("search accounts", resp.HTTPResponse, resp.Body, resp.JSON200 != nil); err != nil {
 				return err
 			}
 			for _, u := range deref(resp.JSON200.Items) {
@@ -190,7 +190,7 @@ func (f *lectureshipFunctions) names(ctx context.Context, client *course.ClientW
 	if err != nil {
 		return nil, fmt.Errorf("get lectureship functions: %w", err)
 	}
-	if err := check("get lectureship functions", resp.HTTPResponse, resp.Body); err != nil {
+	if err := check("get lectureship functions", resp.HTTPResponse, resp.Body, resp.JSON200 != nil); err != nil {
 		return nil, err
 	}
 	byKey := map[string]string{}

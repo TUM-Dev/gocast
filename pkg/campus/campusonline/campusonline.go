@@ -61,6 +61,7 @@ type Client struct {
 	org         *org.ClientWithResponses
 
 	functions lectureshipFunctions
+	orgs      orgTree
 }
 
 func New(cfg Config) (*Client, error) {
@@ -108,12 +109,17 @@ func New(cfg Config) (*Client, error) {
 	return c, nil
 }
 
-// check turns a non-200 response into an error naming the operation.
-func check(op string, resp *http.Response, body []byte) error {
+// check turns a non-200 response into an error naming the operation. decoded is
+// whether the client parsed the body: it only does for a JSON content type, and a
+// gateway's HTML page with 200 would leave the typed body nil.
+func check(op string, resp *http.Response, body []byte, decoded bool) error {
 	if resp == nil {
 		return fmt.Errorf("%s: no response", op)
 	}
 	if resp.StatusCode == http.StatusOK {
+		if !decoded {
+			return fmt.Errorf("%s: HTTP 200 without a JSON body (%s)", op, resp.Header.Get("Content-Type"))
+		}
 		return nil
 	}
 	var problem struct {

@@ -68,10 +68,15 @@ func (s Service) ImportCandidates(ctx context.Context, from, to time.Time, depar
 		if !importable(e) {
 			continue
 		}
+		hall, ok := halls[e.RoomID]
+		if !ok {
+			// The import finds the hall again by its name, so a lecture needs one.
+			continue
+		}
 		if _, seen := byCourse[e.CourseID]; !seen {
 			courseIDs = append(courseIDs, e.CourseID)
 		}
-		byCourse[e.CourseID] = append(byCourse[e.CourseID], ImportEvent{Event: e, Hall: halls[e.RoomID]})
+		byCourse[e.CourseID] = append(byCourse[e.CourseID], ImportEvent{Event: e, Hall: hall})
 	}
 	if len(courseIDs) == 0 {
 		return nil, nil
@@ -88,20 +93,22 @@ func (s Service) ImportCandidates(ctx context.Context, from, to time.Time, depar
 
 	var out []ImportCourse
 	for _, c := range courses {
-		if inDepartment[c.OrgID] {
-			evs := byCourse[c.ID]
+		if evs := byCourse[c.ID]; inDepartment[c.OrgID] && len(evs) > 0 {
 			sort.Slice(evs, func(i, j int) bool { return evs[i].Start.Before(evs[j].Start) })
 			out = append(out, ImportCourse{Course: c, Events: evs})
 		}
 	}
-	// Contacts take a campus system seconds per course, so several load at once.
-	g, gctx := errgroup.WithContext(ctx)
+	// Contacts take a campus system seconds per course, so several load at once. A
+	// course whose contacts fail is still offered, without them, rather than failing
+	// the department's whole search.
+	var g errgroup.Group
 	g.SetLimit(contactLoads)
 	for i := range out {
 		g.Go(func() error {
-			contacts, err := s.Staff.Contacts(gctx, out[i].ID)
+			contacts, err := s.Staff.Contacts(ctx, out[i].ID)
 			if err != nil {
-				return fmt.Errorf("loading the contacts of %s: %w", out[i].ID, err)
+				s.Log.Warn("can't load course contacts", "err", err, "campusID", out[i].ID)
+				return nil
 			}
 			// Without anyone marked responsible, everyone teaching is told, as before.
 			if !slices.ContainsFunc(contacts, func(c campus.Contact) bool { return c.Main }) {
@@ -113,9 +120,7 @@ func (s Service) ImportCandidates(ctx context.Context, from, to time.Time, depar
 			return nil
 		})
 	}
-	if err := g.Wait(); err != nil {
-		return nil, err
-	}
+	_ = g.Wait()
 	sort.Slice(out, func(i, j int) bool { return out[i].Events[0].Start.Before(out[j].Events[0].Start) })
 	return out, nil
 }
