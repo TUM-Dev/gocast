@@ -1,0 +1,778 @@
+---
+openapi: "3.1.0"
+info:
+  title: "appointment (Appointments)"
+  version: "3.5.0-c1278ec"
+  contact:
+    name: "CAMPUSonline"
+    url: "https://www.campusonline.at"
+    email: "campusonline@tugraz.at"
+  description: "An API to get information about appointments."
+components:
+  securitySchemes:
+    co-service-account:
+      type: "oauth2"
+      flows:
+        clientCredentials:
+          scopes:
+            co-appointment.read: "With this scope you can read all appointments"
+          tokenUrl: "https://campus.tum.de/tumonline/co/co-res-core/swagger/token"
+  schemas:
+    AdditionalInfoListResource:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/AppointmentAdditionalInfoResource"
+    AppointmentAdditionalInfoResource:
+      type: "object"
+      description: "Resource representing the additional information for an appointment"
+      properties:
+        appointmentUid:
+          type: "string"
+          description: "The UID of the appointment"
+        url:
+          type: "string"
+          description: "The URL which leads to the containing the online information"
+        documentResource:
+          $ref: "#/components/schemas/AppointmentDocumentResource"
+          type: "object"
+          description: "The links and required scope for the connected document"
+        name:
+          $ref: "#/components/schemas/I18nValueResource"
+          type: "object"
+          description: "The german and english name of the info type"
+        parentName:
+          $ref: "#/components/schemas/I18nValueResource"
+          type: "object"
+          description: "The german and english name of the parent info type"
+    AppointmentApplicationTypeListResource:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/AppointmentApplicationTypeResource"
+    AppointmentApplicationTypeResource:
+      type: "object"
+      required:
+      - "key"
+      - "name"
+      description: "Resource representing an appointment application type."
+      properties:
+        key:
+          type: "string"
+          description: "The key referring to the appointment application type."
+        name:
+          $ref: "#/components/schemas/I18nValueResource"
+          type: "object"
+          description: "The German and English name for the appointment application\
+            \ type."
+    AppointmentDocumentResource:
+      type: "object"
+      description: "Resource representing a document which is connected to the given\
+        \ appointment"
+      properties:
+        downLoadLink:
+          type: "string"
+          description: "The download link where you can download the connected documents"
+        accessScope:
+          type: "string"
+          description: "The access scope which is required to download the document"
+    AppointmentEventType:
+      type: "string"
+      enum:
+      - "REGULAR"
+      - "EXAMINATION"
+      - "PREPARATORY"
+      - "INSTALLATIONS_AND_PREPARATION"
+      - "FOLLOW_UP_MAINTENANCE"
+      - "REGULAR_EV"
+      - "NO_EVENT"
+      - "HOLIDAYS"
+      - "PUBLIC_HOLIDAYS"
+      - "MAINTENANCE"
+      - "LECTURE_FREE_DAY"
+      - "EXAM_DATE"
+      - "PREPARATION"
+      - "FOLLOW_UP_MAINTENANCE_EV"
+      - "CBT_SESSION"
+      - "LOCK"
+      - "LECTURE_FREE_HOURS"
+    AppointmentEventTypeListResource:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/AppointmentEventTypeResource"
+    AppointmentEventTypeResource:
+      type: "object"
+      required:
+      - "key"
+      - "group"
+      - "name"
+      description: "Resource representing an appointment event type."
+      properties:
+        key:
+          type: "string"
+          description: "The key referring to the appointment event type."
+        group:
+          type: "string"
+          description: "The group to which the event type belongs to"
+        name:
+          $ref: "#/components/schemas/I18nValueResource"
+          type: "object"
+          description: "The German and English name for the appointment event type."
+    AppointmentResource:
+      type: "object"
+      required:
+      - "uid"
+      - "startAt"
+      - "endAt"
+      - "statusTypeKey"
+      - "eventTypeKey"
+      description: "Resource representing an appointment"
+      properties:
+        uid:
+          type: "string"
+          description: "Unique identifier of the resource"
+        title:
+          type: "string"
+          description: "The title of an appointment"
+        startAt:
+          $ref: "#/components/schemas/LocalDateTime"
+          type: "string"
+          description: "The date and time on which the appointment starts"
+        endAt:
+          $ref: "#/components/schemas/LocalDateTime"
+          type: "string"
+          description: "The date and time on which the appointment ends"
+        resourceUId:
+          type: "string"
+          description: "The UID of the resource to which the appointment belongs."
+        roomUid:
+          type: "string"
+          description: "The UID of the room to which the appointment belongs."
+        resourceUrl:
+          type: "string"
+          description: "The http link to the connected resource"
+        statusTypeKey:
+          type: "string"
+          description: "The status type of the appointment"
+        eventTypeKey:
+          type: "string"
+          description: "The event type of the appointment"
+        applicationTypeKey:
+          type: "string"
+          description: "The key of the application type to which the appointment belongs."
+        learningUnit:
+          type: "string"
+          description: "The learning unit for the appointment"
+        courseUid:
+          type: "string"
+          description: "The course UID if the appointment is a course appointment"
+        courseGroupUid:
+          type: "string"
+          description: "The course group UID if the appointment is a course appointment"
+        examEventUid:
+          type: "string"
+          description: "The exam event UID if the appointment is a exam event"
+        organisationUid:
+          type: "string"
+          description: "The organisation UID if the appointment is a organisation\
+            \ appointment"
+        externalObjectUid:
+          type: "string"
+          description: "the external object UId to which the appointment belongs."
+        comment:
+          type: "string"
+          description: "The comment for an appointment"
+        successorUid:
+          type: "string"
+          description: "For rescheduled appointments this uid refers to the new appointment"
+    AppointmentStatusListResource:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/AppointmentStatusResource"
+    AppointmentStatusResource:
+      type: "object"
+      required:
+      - "key"
+      - "name"
+      description: "Resource representing an appointment status."
+      properties:
+        key:
+          type: "string"
+          description: "The key referring to the appointment status."
+        name:
+          $ref: "#/components/schemas/I18nValueResource"
+          type: "object"
+          description: "The German and English name for the appointment status."
+    AppointmentStatusType:
+      type: "string"
+      enum:
+      - "CONFIRMED"
+      - "PLANNED"
+      - "RESCHEDULED"
+      - "ALL_DAY"
+      - "REJECTED"
+      - "CANCELLED"
+      - "DELETED"
+    AppointmentsPageResource:
+      type: "object"
+      properties:
+        limit:
+          type: "integer"
+          format: "int32"
+          description: "Limit for results per page, as per the limit query parameter.\
+            \ Conforms to the maximum value allowed by this API."
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/AppointmentResource"
+          description: "List of results on this page. It is an empty list if there\
+            \ are no results."
+        nextCursor:
+          type: "string"
+          description: "Cursor value for the next page. Absent if there are no more\
+            \ results."
+    ErrorResource:
+      type: "object"
+      required:
+      - "type"
+      description: "All erroneous requests result in this CAMPUSonline specific error\
+        \ resource."
+      properties:
+        type:
+          type: "string"
+          format: "uri"
+          default: "about:blank"
+        title:
+          type: "string"
+        detail:
+          type: "string"
+        stackTrace:
+          type: "string"
+        instance:
+          type: "string"
+          format: "uri"
+        diagnosticContext:
+          type: "object"
+          additionalProperties:
+            type: "string"
+          description: "Contains error-specific values that place the general error\
+            \ message in a specific context (e.g. listing a specific course number)."
+        status:
+          type: "integer"
+          format: "int32"
+          examples:
+          - 503
+          description: "The http status code is included in the error resource."
+          exclusiveMaximum: 600
+          minimum: 100
+    I18nValueResource:
+      type: "object"
+      description: "Used for multilingual texts. It consists of a map where the key\
+        \ is Language.key from the Language enum and the value is the text in the\
+        \ corresponding language."
+      properties:
+        value:
+          type: "object"
+          additionalProperties:
+            type: "string"
+    LectureshipListResource:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/LectureshipResource"
+    LectureshipResource:
+      type: "object"
+      required:
+      - "uid"
+      - "functionKey"
+      - "personUid"
+      - "appointmentUid"
+      description: "Resource representing a lectureship"
+      properties:
+        uid:
+          type: "string"
+          description: "Unique identifier of the resource"
+        functionKey:
+          type: "string"
+          description: "Key of the functionType"
+        personUid:
+          type: "string"
+          description: "PersonUid of the lectureship"
+        appointmentUid:
+          type: "string"
+          description: "AppointmentUid to which the lectureship is assigned"
+    LocalDateTime:
+      type: "string"
+      format: "date-time"
+      examples:
+      - "2022-03-10T12:15:50"
+    MapResourceStringLong:
+      type: "object"
+      properties:
+        items:
+          type: "object"
+          additionalProperties:
+            type: "integer"
+            format: "int64"
+    ResApplicationType:
+      type: "string"
+      enum:
+      - "NONE"
+      - "LEH"
+      - "PV"
+      - "VA"
+      - "WBKV"
+      - "MOD_MNG"
+      - "ORG"
+      - "EV"
+      - "ICE"
+tags:
+- name: "Appointment Count Service"
+  description: "API for getting aggregated appointment count of appointments."
+- name: "Appointment Service"
+  description: "API for retrieving appointments"
+paths:
+  /additional-infos:
+    get:
+      summary: "Returns the additional Infos for the specified appointment."
+      x-audience: "external-public"
+      operationId: "AppointmentRestService_getAdditionalInfos"
+      tags:
+      - "Appointment Service"
+      parameters:
+      - description: "The unique ID (UID) of the appointment."
+        required: true
+        name: "appointment_uid"
+        in: "query"
+        schema:
+          type: "string"
+      responses:
+        default:
+          description: "Error occurred - see status code and problem object for more\
+            \ information."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResource"
+          x-audience: "external-public"
+        "200":
+          description: "Additional Infos fot the Appointment with the specified UID."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdditionalInfoListResource"
+          x-audience: "external-public"
+      security:
+      - co-service-account:
+        - "co-appointment.read"
+      x-scopes:
+      - "co-appointment.read"
+      description: "Scopes: [co-appointment.read]"
+  /application-types:
+    get:
+      summary: "Returns a list of all existing appointment application types"
+      x-audience: "external-public"
+      operationId: "AppointmentRestService_getAppointmentApplicationTypes"
+      tags:
+      - "Appointment Service"
+      responses:
+        default:
+          description: "Error occurred - see status code and problem object for more\
+            \ information."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResource"
+          x-audience: "external-public"
+        "200":
+          description: "all existing appointment application types"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentApplicationTypeListResource"
+          x-audience: "external-public"
+      security:
+      - co-service-account:
+        - "co-appointment.read"
+      x-scopes:
+      - "co-appointment.read"
+      description: "Scopes: [co-appointment.read]"
+  /appointments:
+    get:
+      summary: "Returns a limited number of Appointments for the potential filter\
+        \ criteria. Cross-group appointments that are scheduled on an inactive standard\
+        \ group are currently not being considered if group appointments will be requested"
+      x-audience: "external-public"
+      operationId: "AppointmentRestService_findAppointments"
+      tags:
+      - "Appointment Service"
+      parameters:
+      - description: "The application key to which the extern object UID belongs.\
+          \ Application keys can be looked up in the application-types API"
+        name: "application_key"
+        in: "query"
+        schema:
+          $ref: "#/components/schemas/ResApplicationType"
+      - description: "The course group UID for which the appointments should be requested"
+        name: "course_group_uid"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "The course UID for which the appointments should requested"
+        name: "course_uid"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "Parameter used to navigate through the pages of the current\
+          \ QueryPageResource. To move to the next page, the value of this parameter\
+          \ should be the ‘nextCursor' field from the previous QueryPageResource.\
+          \ If there are no more pages, ‘nextCursor’ will be empty. Note: When the\
+          \ ‘offset’ or ‘sort’ parameters are used, no ‘nextCursor’ will be calculated,\
+          \ as offset-based paging is used instead of cursor-based paging."
+        name: "cursor"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "The end date for which appointments should be requested"
+        example: "2025-05-28"
+        name: "end_at"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "The event type for which appointments should be requested. Event\
+          \ type keys can be looked up in the event-types API"
+        name: "event_type_key"
+        in: "query"
+        schema:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/AppointmentEventType"
+      - description: "If true, appointments assigned to the dummy resource (id -999999)\
+          \ will be excluded"
+        name: "exclude_dummy_resource"
+        in: "query"
+        schema:
+          type: "boolean"
+      - description: "The external object UIDs for which the appointments are requested"
+        name: "external_object_uid"
+        in: "query"
+        schema:
+          type: "array"
+          items:
+            type: "string"
+      - description: "Specifies the maximum number of results to return per page and\
+          \ is essential for controlling pagination size."
+        example: 1000
+        name: "limit"
+        in: "query"
+        schema:
+          type: "integer"
+          format: "int32"
+      - description: "The resource uids in which the appointment takes place"
+        name: "resource_uid"
+        in: "query"
+        schema:
+          type: "array"
+          items:
+            type: "string"
+      - description: "The room uid in which the appointment takes place"
+        name: "room_uid"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "The start date for which appointments should be requested"
+        example: "2024-05-24"
+        name: "start_at"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "The status which the Appointments should have, if not set, all\
+          \ status will be provided. Status keys can be looked up in the status-types\
+          \ API"
+        name: "status_key"
+        in: "query"
+        schema:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/AppointmentStatusType"
+      responses:
+        default:
+          description: "Error occurred - see status code and problem object for more\
+            \ information."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResource"
+          x-audience: "external-public"
+        "200":
+          description: "Appointments for the given filter criteria limited by `limit`.\
+            \ The default `limit` is 100 and the max `limit` is 1000. if group appointments\
+            \ will be requested, Cross-group appointments that are scheduled on an\
+            \ inactive standard group are currently not being considered. Personal\
+            \ appointments are not considered. If the title for an appointment is\
+            \ not provided it must be fetched from the connected type (e.g. for course\
+            \ appointments the title can be loaded from the course API). "
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentsPageResource"
+          x-audience: "external-public"
+      security:
+      - co-service-account:
+        - "co-appointment.read"
+      x-scopes:
+      - "co-appointment.read"
+      description: "Scopes: [co-appointment.read]"
+  /appointments/aggregated-counter:
+    post:
+      summary: "Returns the count of appointments for the given UIds and application\
+        \ key. At least one of the following must be set: externalObjectUIds with\
+        \ an applicationKey, only courseGroupUIds, only courseUIds, or the applicationKey\
+        \ alone. The UId Arrays may not exceed the size of 1000 entries all existing\
+        \ application keys can be loaded with the application-types endpoint"
+      x-audience: "external-public"
+      operationId: "AppointmentCountRestService_countAppointments"
+      tags:
+      - "Appointment Count Service"
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: "object"
+              properties:
+                external_object_uid:
+                  type: "array"
+                  items:
+                    type: "string"
+                  description: "The external object UIDs for which the amount of appointments\
+                    \ should be counted. Needs to be combined with an application_key"
+                application_key:
+                  $ref: "#/components/schemas/ResApplicationType"
+                  description: "The application key to which the external object UIDs\
+                    \ belong. If only the application key is set, the api will count\
+                    \ every entry for that application (at the moment only LEH, PV,\
+                    \ EV, ORG and VA are supported).  Application keys can be looked\
+                    \ up in the application-types API"
+                course_group_uid:
+                  type: "array"
+                  items:
+                    type: "string"
+                  description: "The course group UIDs for which the amount of appointments\
+                    \ should be counted"
+                course_uid:
+                  type: "array"
+                  items:
+                    type: "string"
+                  description: "The course UIDs for which the amount of appointments\
+                    \ should be counted"
+                status_keys:
+                  type: "array"
+                  items:
+                    $ref: "#/components/schemas/AppointmentStatusType"
+                  description: "The status which the Appointments should have, if\
+                    \ not set, all status will be provided. Status keys can be looked\
+                    \ up in the status-types API"
+                event_type_key:
+                  type: "array"
+                  items:
+                    $ref: "#/components/schemas/AppointmentEventType"
+                  description: "The event type for which appointments should be requested.\
+                    \ Event type keys can be looked up in the event-types API"
+            encoding:
+              course_uid:
+                explode: true
+                style: "form"
+              status_keys:
+                explode: true
+                style: "form"
+              event_type_key:
+                explode: true
+                style: "form"
+              external_object_uid:
+                explode: true
+                style: "form"
+              course_group_uid:
+                explode: true
+                style: "form"
+        required: true
+      responses:
+        default:
+          description: "Error occurred - see status code and problem object for more\
+            \ information."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResource"
+          x-audience: "external-public"
+        "200":
+          description: "The amount of appointments for the given application key and\
+            \ external object UIds or course UIds / course Group UIds"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MapResourceStringLong"
+          x-audience: "external-public"
+      security:
+      - co-service-account:
+        - "co-appointment.read"
+      x-scopes:
+      - "co-appointment.read"
+      description: "Scopes: [co-appointment.read]"
+  /appointments/{uid}:
+    get:
+      summary: "Returns the specified appointment. Personal appointments are not considered."
+      x-audience: "external-public"
+      operationId: "AppointmentRestService_getAppointment"
+      tags:
+      - "Appointment Service"
+      parameters:
+      - description: "The unique ID (UID) of the appointment."
+        required: true
+        name: "uid"
+        in: "path"
+        schema:
+          type: "string"
+      responses:
+        default:
+          description: "Error occurred - see status code and problem object for more\
+            \ information."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResource"
+          x-audience: "external-public"
+        "200":
+          description: "Appointment with the specified UID."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentResource"
+          x-audience: "external-public"
+        "404":
+          description: "Appointment specified by `UID` does not exist."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResource"
+          x-audience: "external-public"
+      security:
+      - co-service-account:
+        - "co-appointment.read"
+      x-scopes:
+      - "co-appointment.read"
+      description: "Scopes: [co-appointment.read]"
+  /event-types:
+    get:
+      summary: "Returns a list of all existing appointment event types"
+      x-audience: "external-public"
+      operationId: "AppointmentRestService_getAppointmentEventTypes"
+      tags:
+      - "Appointment Service"
+      responses:
+        default:
+          description: "Error occurred - see status code and problem object for more\
+            \ information."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResource"
+          x-audience: "external-public"
+        "200":
+          description: "all existing appointment event types"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentEventTypeListResource"
+          x-audience: "external-public"
+      security:
+      - co-service-account:
+        - "co-appointment.read"
+      x-scopes:
+      - "co-appointment.read"
+      description: "Scopes: [co-appointment.read]"
+  /lectureships:
+    get:
+      summary: "Returns the lectureships for the specified appointment."
+      x-audience: "external-public"
+      operationId: "AppointmentRestService_getLectureshipsForAppointment"
+      tags:
+      - "Appointment Service"
+      parameters:
+      - description: "The unique ID (UID) of the appointment."
+        required: true
+        name: "appointment_uid"
+        in: "query"
+        schema:
+          type: "string"
+      responses:
+        default:
+          description: "Error occurred - see status code and problem object for more\
+            \ information."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResource"
+          x-audience: "external-public"
+        "200":
+          description: "Lectureships fot the Appointment with the specified UID."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LectureshipListResource"
+          x-audience: "external-public"
+        "404":
+          description: "Appointment specified by `UID` does not exist."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResource"
+          x-audience: "external-public"
+      security:
+      - co-service-account:
+        - "co-appointment.read"
+      x-scopes:
+      - "co-appointment.read"
+      description: "Scopes: [co-appointment.read]"
+  /status-types:
+    get:
+      summary: "Returns a list of all existing appointment status types"
+      x-audience: "external-public"
+      operationId: "AppointmentRestService_getAppointmentStatusTypes"
+      tags:
+      - "Appointment Service"
+      responses:
+        default:
+          description: "Error occurred - see status code and problem object for more\
+            \ information."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorResource"
+          x-audience: "external-public"
+        "200":
+          description: "all existing appointment status types"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentStatusListResource"
+          x-audience: "external-public"
+      security:
+      - co-service-account:
+        - "co-appointment.read"
+      x-scopes:
+      - "co-appointment.read"
+      description: "Scopes: [co-appointment.read]"
+servers:
+- url: "https://campus.tum.de/tumonline/co/co-res-core/appointment/api"

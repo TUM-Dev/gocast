@@ -1,0 +1,14 @@
+package: course
+generate:
+  models: true
+  client: true
+output: course/course.gen.go
+output-options:
+  overlay:
+    path: overlay.yaml
+  include-operation-ids:
+    - CourseRestService_getCourse
+    - CourseRestService_findCourses
+    - CourseRegistrationRestService_getCourseRegistrations
+    - LectureshipRestService_getLectureships
+    - LectureshipRestService_getLectureshipFunctions

@@ -42,6 +42,8 @@ type API struct {
 
 	// TUMOnline, for creating courses. Optional: see WithTUMOnline.
 	tumOnline TUMOnline
+	// The campus schedule, for importing courses. Optional: see WithCourseImporter.
+	courseImporter CourseImporter
 
 	// A lecture's content: section thumbnails, subtitles and where uploads go. All
 	// optional: see WithSectionImages, WithSubtitleGenerator and WithMassStorage.
