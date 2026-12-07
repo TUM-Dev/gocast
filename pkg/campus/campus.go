@@ -87,7 +87,8 @@ type Catalog interface {
 
 type Schedule interface {
 	CourseEvents(ctx context.Context, courseID string) ([]Event, error)
-	// RoomEvents returns every booking of the rooms that overlaps [from, to].
+	// RoomEvents returns every booking of the rooms on the days from through to, both
+	// whole days in the university's time zone: the import form picks dates.
 	RoomEvents(ctx context.Context, roomIDs []string, from, to time.Time) ([]Event, error)
 	Rooms(ctx context.Context, ids []string) ([]Room, error)
 }

@@ -15,7 +15,7 @@ func (c *Client) Course(ctx context.Context, id string) (campus.Course, error) {
 	if err != nil {
 		return campus.Course{}, fmt.Errorf("get course %s: %w", id, err)
 	}
-	if err := check("get course "+id, resp.HTTPResponse, resp.Body); err != nil {
+	if err := check("get course "+id, resp.HTTPResponse, resp.Body, resp.JSON200 != nil); err != nil {
 		return campus.Course{}, err
 	}
 	return toCourse(*resp.JSON200), nil
@@ -56,7 +56,7 @@ func (c *Client) findCourses(ctx context.Context, params course.CourseRestServic
 		if err != nil {
 			return nil, nil, fmt.Errorf("find courses: %w", err)
 		}
-		if err := check("find courses", resp.HTTPResponse, resp.Body); err != nil {
+		if err := check("find courses", resp.HTTPResponse, resp.Body, resp.JSON200 != nil); err != nil {
 			return nil, nil, err
 		}
 		return resp.JSON200.Items, resp.JSON200.NextCursor, nil

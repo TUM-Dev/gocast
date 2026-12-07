@@ -70,10 +70,15 @@ func (f *Fake) RoomEvents(_ context.Context, roomIDs []string, from, to time.Tim
 	if f.Err != nil {
 		return nil, f.Err
 	}
+	day := func(t time.Time) string { return t.Format(time.DateOnly) }
 	var out []campus.Event
 	for _, e := range f.Events {
+		in := e.Start.Location()
+		if d := day(e.Start); d < day(from.In(in)) || d > day(to.In(in)) {
+			continue
+		}
 		for _, r := range roomIDs {
-			if e.RoomID == r && e.End.After(from) && !e.Start.After(to) {
+			if e.RoomID == r {
 				out = append(out, e)
 			}
 		}

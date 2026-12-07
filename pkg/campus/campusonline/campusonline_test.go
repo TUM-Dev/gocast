@@ -122,21 +122,23 @@ func TestCourseEventsAreInTheUniversityTimeZone(t *testing.T) {
 	assert.Equal(t, "892907641", got[2].SuccessorID)
 }
 
-func TestRoomEventsTrimsToTheRange(t *testing.T) {
+func TestRoomEventsCoversWholeDays(t *testing.T) {
 	c, api := newClient(t, map[string]func(http.ResponseWriter, *http.Request){
 		"GET /co-res-core/appointment/api/appointments": reply(`{"items":[
 			{"uid":"1","courseUid":"9","roomUid":"67761","startAt":"2026-11-02T08:00:00","endAt":"2026-11-02T10:00:00","statusTypeKey":"CONFIRMED","eventTypeKey":"REGULAR"},
 			{"uid":"2","courseUid":"9","roomUid":"67761","startAt":"2026-11-02T14:00:00","endAt":"2026-11-02T16:00:00","statusTypeKey":"CONFIRMED","eventTypeKey":"REGULAR"}]}`),
 	})
-	berlin := c.loc
-	from := time.Date(2026, 11, 2, 12, 0, 0, 0, berlin)
+	// What the import form sends for the dates 2026-10-26 to 2026-11-02: UTC midnight.
+	from := time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC)
+	to := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
 
-	got, err := c.RoomEvents(context.Background(), []string{"67761", "12325"}, from, from.Add(6*time.Hour))
+	got, err := c.RoomEvents(context.Background(), []string{"67761"}, from, to)
 	require.NoError(t, err)
-	// One query per room, each answered with both bookings; only the afternoon ones fit.
-	assert.Len(t, api.queries["GET /co-res-core/appointment/api/appointments"], 2)
+	// The last day's lectures are later than midnight but still in range.
 	require.Len(t, got, 2)
-	assert.Equal(t, "2", got[0].ID)
+	q := api.queries["GET /co-res-core/appointment/api/appointments"][0]
+	assert.Contains(t, q, "start_at=2026-10-26")
+	assert.Contains(t, q, "end_at=2026-11-02")
 }
 
 func TestParticipantsAsksForTheMatriculationNumber(t *testing.T) {
@@ -180,7 +182,7 @@ func TestContactsMergesGroupsAndPrefersTheStaffAddress(t *testing.T) {
 }
 
 func TestSubtreeWalksDownFromTheRoots(t *testing.T) {
-	c, _ := newClient(t, map[string]func(http.ResponseWriter, *http.Request){
+	c, api := newClient(t, map[string]func(http.ResponseWriter, *http.Request){
 		"GET /co-brm-core/org/api/organisations": reply(`{"items":[
 			{"uid":"1"},{"uid":"53598","parentUid":"1"},{"uid":"48037","parentUid":"53598"},
 			{"uid":"99","parentUid":"48037"},{"uid":"53597","parentUid":"1"}]}`),
@@ -189,6 +191,11 @@ func TestSubtreeWalksDownFromTheRoots(t *testing.T) {
 	got, err := c.Subtree(context.Background(), []string{"53598"})
 	require.NoError(t, err)
 	assert.Equal(t, map[string]bool{"53598": true, "48037": true, "99": true}, got)
+
+	got, err = c.Subtree(context.Background(), []string{"53597"})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]bool{"53597": true}, got)
+	assert.Len(t, api.queries["GET /co-brm-core/org/api/organisations"], 1, "the tree is loaded once")
 }
 
 func TestAnUnreleasedEndpointSaysSo(t *testing.T) {
