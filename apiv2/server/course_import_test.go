@@ -85,7 +85,7 @@ func TestSearchCourseImportSchedule(t *testing.T) {
 			Course: campus.Course{ID: "42", Title: "Grundlagen", Language: "de"},
 			Events: []campussync.ImportEvent{{
 				Event: campus.Event{ID: "1", Start: time.Now(), End: time.Now().Add(time.Hour)},
-				Hall:  model.LectureHall{FullName: "MI HS1"},
+				Hall:  model.LectureHall{Model: gorm.Model{ID: 7}, FullName: "MI HS1"},
 			}},
 			Contacts: []campus.Contact{{
 				Person: campus.Person{GivenName: "Ada", Surname: "Lovelace", Email: "ada@example.com"},
@@ -119,9 +119,8 @@ func TestSearchCourseImportSchedule(t *testing.T) {
 		if len(course.GetEvents()) != 1 || len(course.GetContacts()) != 1 {
 			t.Fatalf("events/contacts were not carried over: %+v", course)
 		}
-		// importOneCourse finds the hall by this name.
-		if got := course.GetEvents()[0].GetRoomName(); got != "MI HS1" {
-			t.Errorf("room name = %q, want the hall's full name", got)
+		if ev := course.GetEvents()[0]; ev.GetRoomName() != "MI HS1" || ev.GetLectureHallId() != 7 {
+			t.Errorf("event = %+v, want the hall's full name and id", ev)
 		}
 		if c := course.GetContacts()[0]; c.GetFirstName() != "Ada" || !c.GetMainContact() {
 			t.Errorf("contact = %+v", c)
@@ -204,16 +203,18 @@ func TestImportCourseImportCourses(t *testing.T) {
 		}
 	})
 
-	t.Run("does not create a stream for a room TUMonline reports that we have no lecture hall for", func(t *testing.T) {
+	t.Run("creates each stream in the hall the event names, and none for an unknown hall", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		lectureHallMock := mock_dao.NewMockLectureHallsDao(ctrl)
-		lectureHallMock.EXPECT().GetLectureHallByPartialName("Unknown Room").
-			Return(model.LectureHall{}, errors.New("not found")).Times(1)
+		lectureHallMock.EXPECT().GetLectureHallByID(uint(7)).
+			Return(model.LectureHall{Model: gorm.Model{ID: 7}}, nil).Times(1)
+		lectureHallMock.EXPECT().GetLectureHallByID(uint(99)).
+			Return(model.LectureHall{}, gorm.ErrRecordNotFound).Times(1)
 		coursesMock := mock_dao.NewMockCoursesDao(ctrl)
 		coursesMock.EXPECT().CreateCourse(gomock.Any(), gomock.Any(), gomock.Any()).
 			DoAndReturn(func(_ context.Context, c *model.Course, _ bool) error {
-				if len(c.Streams) != 0 {
-					t.Errorf("a stream was created for an unresolvable room: %+v", c.Streams)
+				if len(c.Streams) != 1 || c.Streams[0].LectureHallID != 7 || c.Streams[0].RoomName != "MI HS1" {
+					t.Errorf("want one stream in hall 7, got %+v", c.Streams)
 				}
 				return nil
 			}).Times(1)
@@ -226,7 +227,10 @@ func TestImportCourseImportCourses(t *testing.T) {
 			Year: 2025, Term: "W",
 			Courses: []*protobuf.CourseImportCourse{{
 				Title: "Course", Slug: "course", Import: true,
-				Events: []*protobuf.CourseImportEvent{{RoomName: "Unknown Room", Import: true}},
+				Events: []*protobuf.CourseImportEvent{
+					{RoomName: "MI HS1", LectureHallId: 7, Import: true},
+					{RoomName: "Gone", LectureHallId: 99, Import: true},
+				},
 			}},
 		})
 		if err != nil {

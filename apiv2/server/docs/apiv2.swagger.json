@@ -6042,6 +6042,9 @@
         },
         "pwrCtrlIp": {
           "type": "string"
+        },
+        "campusRoomId": {
+          "type": "string"
         }
       }
     },
@@ -7340,6 +7343,11 @@
         "import": {
           "type": "boolean",
           "description": "Whether this event is included; an administrator may deselect single lectures\n(e.g. one already covered by a room the department switched away from)."
+        },
+        "lectureHallId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "The hall whose campus room the event is in; the stream is created in it."
         }
       },
       "description": "CourseImportEvent is one room booking TUMonline reports for a course, on its way to\nbecoming a model.Stream."
@@ -7878,6 +7886,9 @@
           "type": "string"
         },
         "pwrCtrlIp": {
+          "type": "string"
+        },
+        "campusRoomId": {
           "type": "string"
         }
       }
@@ -8655,6 +8666,10 @@
             "$ref": "#/definitions/protobufCameraPresetAdmin"
           },
           "description": "Empty until refreshLectureHallPresetsAdmin has fetched them at least once. Only\never populated for a hall with camera_ip set."
+        },
+        "campusRoomId": {
+          "type": "string",
+          "description": "The room's ID in the campus management system, empty for none. The course import\nonly searches halls that have one."
         }
       },
       "description": "LectureHallAdmin is a lecture hall as an administrator configures it: the stream\nsources the worker/runner pulls from plus the optional hardware addresses. Distinct\nfrom LectureHall (LECTURE_HALL_MESSAGE above), which is the trimmed shape shown to\nviewers."

@@ -50,6 +50,10 @@ func (a *API) CreateLectureHallAdmin(ctx context.Context, req *protobuf.CreateLe
 		CamIP:          strings.TrimSpace(req.GetCamIp()),
 		CameraIP:       strings.TrimSpace(req.GetCameraIp()),
 		PwrCtrlIp:      strings.TrimSpace(req.GetPwrCtrlIp()),
+		CampusRoomID:   strings.TrimSpace(req.GetCampusRoomId()),
+	}
+	if err := a.checkCampusRoomFree(lectureHall); err != nil {
+		return nil, err
 	}
 
 	if err := a.dao.LectureHallsDao.CreateLectureHall(&lectureHall); err != nil {
@@ -79,6 +83,10 @@ func (a *API) UpdateLectureHallAdmin(ctx context.Context, req *protobuf.UpdateLe
 	lectureHall.CamIP = strings.TrimSpace(req.GetCamIp())
 	lectureHall.CameraIP = strings.TrimSpace(req.GetCameraIp())
 	lectureHall.PwrCtrlIp = strings.TrimSpace(req.GetPwrCtrlIp())
+	lectureHall.CampusRoomID = strings.TrimSpace(req.GetCampusRoomId())
+	if err := a.checkCampusRoomFree(lectureHall); err != nil {
+		return nil, err
+	}
 
 	if err := a.dao.LectureHallsDao.SaveLectureHall(lectureHall); err != nil {
 		return nil, e.WithStatus(http.StatusInternalServerError, err)
@@ -228,7 +236,22 @@ func lectureHallAdminMessage(lh model.LectureHall) *protobuf.LectureHallAdmin {
 		CameraIp:       lh.CameraIP,
 		PwrCtrlIp:      lh.PwrCtrlIp,
 		CameraPresets:  presets,
+		CampusRoomId:   lh.CampusRoomID,
 	}
+}
+
+// checkCampusRoomFree rejects a campus room another hall already has: the course
+// import matches each lecture to the one hall with its room.
+func (a *API) checkCampusRoomFree(hall model.LectureHall) error {
+	if hall.CampusRoomID == "" {
+		return nil
+	}
+	for _, other := range a.dao.LectureHallsDao.GetAllLectureHalls() {
+		if other.ID != hall.ID && other.CampusRoomID == hall.CampusRoomID {
+			return e.WithStatus(http.StatusBadRequest, fmt.Errorf("campus room %s is already %s's", hall.CampusRoomID, other.Name))
+		}
+	}
+	return nil
 }
 
 func cameraPresetAdminMessage(preset model.CameraPreset) *protobuf.CameraPresetAdmin {

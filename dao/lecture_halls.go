@@ -19,7 +19,6 @@ type LectureHallsDao interface {
 
 	FindPreset(lectureHallID string, presetID string) (model.CameraPreset, error)
 	GetAllLectureHalls() []model.LectureHall
-	GetLectureHallByPartialName(name string) (model.LectureHall, error)
 	GetLectureHallByID(id uint) (model.LectureHall, error)
 	GetStreamsForLectureHallIcal(userId uint, lectureHalls []uint, all bool) ([]CalendarResult, error)
 	// GetSchedule returns the lectures overlapping [from, to) of the courses userID
@@ -82,12 +81,6 @@ func (d lectureHallsDao) GetAllLectureHalls() []model.LectureHall {
 	var lectureHalls []model.LectureHall
 	_ = DB.Preload("CameraPresets").Find(&lectureHalls)
 	return lectureHalls
-}
-
-func (d lectureHallsDao) GetLectureHallByPartialName(name string) (model.LectureHall, error) {
-	var res model.LectureHall
-	err := DB.Where("full_name LIKE ?", "%"+name+"%").First(&res).Error
-	return res, err
 }
 
 func (d lectureHallsDao) GetLectureHallByID(id uint) (model.LectureHall, error) {

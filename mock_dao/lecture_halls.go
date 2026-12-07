@@ -114,21 +114,6 @@ func (mr *MockLectureHallsDaoMockRecorder) GetLectureHallByID(id any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLectureHallByID", reflect.TypeOf((*MockLectureHallsDao)(nil).GetLectureHallByID), id)
 }
 
-// GetLectureHallByPartialName mocks base method.
-func (m *MockLectureHallsDao) GetLectureHallByPartialName(name string) (model.LectureHall, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetLectureHallByPartialName", name)
-	ret0, _ := ret[0].(model.LectureHall)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetLectureHallByPartialName indicates an expected call of GetLectureHallByPartialName.
-func (mr *MockLectureHallsDaoMockRecorder) GetLectureHallByPartialName(name any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLectureHallByPartialName", reflect.TypeOf((*MockLectureHallsDao)(nil).GetLectureHallByPartialName), name)
-}
-
 // GetLiveStateForPwrCtrl mocks base method.
 func (m *MockLectureHallsDao) GetLiveStateForPwrCtrl() ([]dao.PwrCtrlLiveState, error) {
 	m.ctrl.T.Helper()

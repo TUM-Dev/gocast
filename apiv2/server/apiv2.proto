@@ -2552,6 +2552,8 @@ message CourseImportEvent {
   // Whether this event is included; an administrator may deselect single lectures
   // (e.g. one already covered by a room the department switched away from).
   bool import = 6;
+  // The hall whose campus room the event is in; the stream is created in it.
+  uint32 lecture_hall_id = 7;
 }
 
 // CourseImportContact is one person TUMonline lists against the course, with the main
@@ -3493,6 +3495,9 @@ message LectureHallAdmin {
   // Empty until refreshLectureHallPresetsAdmin has fetched them at least once. Only
   // ever populated for a hall with camera_ip set.
   repeated CameraPresetAdmin camera_presets = 9;
+  // The room's ID in the campus management system, empty for none. The course import
+  // only searches halls that have one.
+  string campus_room_id = 10;
 }
 
 // CameraPresetAdmin is a camera preset as an administrator manages it: named
@@ -3522,6 +3527,7 @@ message CreateLectureHallAdminRequest {
   string cam_ip = 5;
   string camera_ip = 6;
   string pwr_ctrl_ip = 7;
+  string campus_room_id = 8;
 }
 
 message UpdateLectureHallAdminRequest {
@@ -3533,6 +3539,7 @@ message UpdateLectureHallAdminRequest {
   string cam_ip = 6;
   string camera_ip = 7;
   string pwr_ctrl_ip = 8;
+  string campus_room_id = 9;
 }
 
 message DeleteLectureHallAdminRequest {
