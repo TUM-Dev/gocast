@@ -79,8 +79,8 @@ func (s Service) SyncEnrollments(ctx context.Context, courses []model.Course) {
 
 // SyncEvents creates a stream for each of the course's confirmed or planned lectures
 // that has none yet, and deletes the streams of cancelled or moved ones. A moved
-// lecture comes back as its successor. Streams get no lecture hall, so nothing is
-// recorded until someone assigns one.
+// lecture comes back as its successor. A new stream is in the hall with the lecture's
+// campus room, so it is recorded; in none if no hall has the room.
 func (s Service) SyncEvents(ctx context.Context, course model.Course) error {
 	if s.Schedule == nil {
 		return nil
@@ -116,6 +116,7 @@ func (s Service) SyncEvents(ctx context.Context, course model.Course) error {
 		}
 	}
 
+	halls := hallsByRoom(s.Dao.LectureHallsDao.GetAllLectureHalls())
 	for _, e := range active {
 		id, ok := eventID(e)
 		if !ok {
@@ -131,6 +132,7 @@ func (s Service) SyncEvents(ctx context.Context, course model.Course) error {
 			End:              e.End,
 			RoomName:         room.Name,
 			RoomCode:         room.Code,
+			LectureHallID:    halls[e.RoomID].ID,
 			TUMOnlineEventID: id,
 			StreamKey:        strings.ReplaceAll(uuid.NewV4().String(), "-", ""),
 		})

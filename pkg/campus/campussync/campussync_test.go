@@ -60,6 +60,7 @@ func TestSyncEventsCreatesMissingStreamsAndDeletesCancelledOnes(t *testing.T) {
 		Events: []campus.Event{
 			{ID: "100", CourseID: "9", RoomID: "67761", Start: start, End: start.Add(2 * time.Hour), Status: campus.EventConfirmed},
 			{ID: "101", CourseID: "9", RoomID: "67761", Start: start.AddDate(0, 0, 7), Status: campus.EventPlanned},
+			{ID: "106", CourseID: "9", RoomID: "1", Start: start.AddDate(0, 0, 1), Status: campus.EventConfirmed},
 			{ID: "102", CourseID: "9", Status: campus.EventCancelled},
 			{ID: "103", CourseID: "9", Status: campus.EventRescheduled, SuccessorID: "104"},
 			{ID: "105", CourseID: "9", Status: campus.EventOther},
@@ -69,25 +70,33 @@ func TestSyncEventsCreatesMissingStreamsAndDeletesCancelledOnes(t *testing.T) {
 	streams.EXPECT().DeleteStreamsWithTumID([]uint{102, 103})
 	streams.EXPECT().GetStreamByTumOnlineID(gomock.Any(), uint(100)).Return(model.Stream{}, gorm.ErrRecordNotFound)
 	streams.EXPECT().GetStreamByTumOnlineID(gomock.Any(), uint(101)).Return(model.Stream{Model: gorm.Model{ID: 1}}, nil)
+	streams.EXPECT().GetStreamByTumOnlineID(gomock.Any(), uint(106)).Return(model.Stream{}, gorm.ErrRecordNotFound)
+	halls := mock_dao.NewMockLectureHallsDao(ctrl)
+	halls.EXPECT().GetAllLectureHalls().Return([]model.LectureHall{
+		{Model: gorm.Model{ID: 3}, Name: "Galileo Audimax", CampusRoomID: "67761"},
+		{Model: gorm.Model{ID: 4}, Name: "mobil"},
+	})
 	var saved model.Course
 	courses.EXPECT().UpdateCourse(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, c model.Course) error {
 		saved = c
 		return nil
 	})
 
-	err := service(fake, dao.DaoWrapper{StreamsDao: streams, CoursesDao: courses}).
+	err := service(fake, dao.DaoWrapper{StreamsDao: streams, CoursesDao: courses, LectureHallsDao: halls}).
 		SyncEvents(context.Background(), model.Course{Model: gorm.Model{ID: 7}, TUMOnlineIdentifier: "9"})
 	require.NoError(t, err)
 
-	require.Len(t, saved.Streams, 1, "only the lecture without a stream gets one")
+	require.Len(t, saved.Streams, 2, "only the lectures without a stream get one")
 	s := saved.Streams[0]
 	assert.Equal(t, uint(100), s.TUMOnlineEventID)
 	assert.Equal(t, uint(7), s.CourseID)
 	assert.True(t, s.Start.Equal(start))
 	assert.Equal(t, "Audimax im Galileo", s.RoomName)
 	assert.Equal(t, "8120.01.101", s.RoomCode)
-	assert.Zero(t, s.LectureHallID, "a synced lecture must not be scheduled for recording")
+	assert.Equal(t, uint(3), s.LectureHallID, "the hall with the event's campus room")
 	assert.NotEmpty(t, s.StreamKey)
+	assert.Equal(t, uint(106), saved.Streams[1].TUMOnlineEventID)
+	assert.Zero(t, saved.Streams[1].LectureHallID, "no hall has the room")
 }
 
 func TestImportCandidates(t *testing.T) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -41,18 +42,8 @@ func (s Service) ImportCandidates(ctx context.Context, from, to time.Time, depar
 		return nil, ErrNoImport
 	}
 
-	halls := map[string]model.LectureHall{}
-	var roomIDs []string
-	for _, h := range s.Dao.LectureHallsDao.GetAllLectureHalls() {
-		id := h.CampusRoomID
-		if id == "" {
-			continue
-		}
-		if _, dup := halls[id]; !dup {
-			halls[id] = h
-			roomIDs = append(roomIDs, id)
-		}
-	}
+	halls := hallsByRoom(s.Dao.LectureHallsDao.GetAllLectureHalls())
+	roomIDs := slices.Collect(maps.Keys(halls))
 	if len(roomIDs) == 0 {
 		return nil, errors.New("no lecture hall has a campus room id")
 	}
@@ -121,6 +112,18 @@ func (s Service) ImportCandidates(ctx context.Context, from, to time.Time, depar
 	_ = g.Wait()
 	sort.Slice(out, func(i, j int) bool { return out[i].Events[0].Start.Before(out[j].Events[0].Start) })
 	return out, nil
+}
+
+// hallsByRoom indexes the halls that have a campus room by it. Only one hall can have
+// a room, but should two, the first is kept.
+func hallsByRoom(all []model.LectureHall) map[string]model.LectureHall {
+	halls := map[string]model.LectureHall{}
+	for _, h := range all {
+		if _, dup := halls[h.CampusRoomID]; h.CampusRoomID != "" && !dup {
+			halls[h.CampusRoomID] = h
+		}
+	}
+	return halls
 }
 
 // importable is a course's lecture that is on, and not marked by its organisers as
