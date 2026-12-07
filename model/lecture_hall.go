@@ -21,9 +21,11 @@ type LectureHall struct {
 	CameraType     CameraType `gorm:"not null; default:1"`
 	Streams        []Stream
 	CameraPresets  []CameraPreset
-	RoomID         int    // the campus room UID, which the course import searches by
-	PwrCtrlIp      string // power control api for red live light
-	ExternalURL    string
+	// CampusRoomID is the room's ID in the campus management system. The course import
+	// searches the schedule of these rooms and matches its lectures to halls by it.
+	CampusRoomID string `gorm:"size:64;not null;default:'';index"`
+	PwrCtrlIp    string // power control api for red live light
+	ExternalURL  string
 
 	// Legacy is true if a stream is handled by a worker, false if handled by a runner.
 	// todo: remove with worker code

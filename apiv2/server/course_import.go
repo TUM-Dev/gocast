@@ -71,13 +71,13 @@ func courseImportCourseMessage(course campussync.ImportCourse) *protobuf.CourseI
 	events := make([]*protobuf.CourseImportEvent, 0, len(course.Events))
 	for _, event := range course.Events {
 		events = append(events, &protobuf.CourseImportEvent{
-			Start: timestamppb.New(event.Start),
-			End:   timestamppb.New(event.End),
-			// The hall's full name, which importOneCourse looks the hall up by.
-			RoomName: event.Hall.FullName,
-			Comment:  event.Comment,
-			EventId:  event.ID,
-			Import:   true,
+			Start:         timestamppb.New(event.Start),
+			End:           timestamppb.New(event.End),
+			RoomName:      event.Hall.FullName,
+			Comment:       event.Comment,
+			EventId:       event.ID,
+			Import:        true,
+			LectureHallId: uint32(event.Hall.ID),
 		})
 	}
 	contacts := make([]*protobuf.CourseImportContact, 0, len(course.Contacts))
@@ -182,9 +182,9 @@ func (a *API) importOneCourse(
 		if !event.GetImport() {
 			continue
 		}
-		lectureHall, err := a.dao.LectureHallsDao.GetLectureHallByPartialName(event.GetRoomName())
+		lectureHall, err := a.dao.LectureHallsDao.GetLectureHallByID(uint(event.GetLectureHallId()))
 		if err != nil {
-			a.log.Error("no room found for course import event", "room", event.GetRoomName(), "err", err)
+			a.log.Error("no lecture hall found for course import event", "hall", event.GetLectureHallId(), "err", err)
 			continue
 		}
 		var eventID uint

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -45,10 +44,10 @@ func (s Service) ImportCandidates(ctx context.Context, from, to time.Time, depar
 	halls := map[string]model.LectureHall{}
 	var roomIDs []string
 	for _, h := range s.Dao.LectureHallsDao.GetAllLectureHalls() {
-		if h.RoomID == 0 {
+		id := h.CampusRoomID
+		if id == "" {
 			continue
 		}
-		id := strconv.Itoa(h.RoomID)
 		if _, dup := halls[id]; !dup {
 			halls[id] = h
 			roomIDs = append(roomIDs, id)
@@ -70,7 +69,6 @@ func (s Service) ImportCandidates(ctx context.Context, from, to time.Time, depar
 		}
 		hall, ok := halls[e.RoomID]
 		if !ok {
-			// The import finds the hall again by its name, so a lecture needs one.
 			continue
 		}
 		if _, seen := byCourse[e.CourseID]; !seen {

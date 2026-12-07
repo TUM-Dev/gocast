@@ -31,6 +31,7 @@ const searchResponse = {
           comment: "",
           eventId: "1",
           import: true,
+          lectureHallId: 1,
         },
       ],
       contacts: [

@@ -94,7 +94,7 @@ func TestImportCandidates(t *testing.T) {
 	start := time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC)
 	from, to := start.Add(-time.Hour), start.AddDate(0, 0, 7)
 	halls := []model.LectureHall{
-		{Model: gorm.Model{ID: 1}, Name: "FMI_HS1", FullName: "MI HS1", RoomID: 12325},
+		{Model: gorm.Model{ID: 1}, Name: "FMI_HS1", FullName: "MI HS1", CampusRoomID: "12325"},
 		{Model: gorm.Model{ID: 2}, Name: "mobil", FullName: "Mobil"},
 	}
 	fake := func() *campustest.Fake {

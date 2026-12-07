@@ -38,7 +38,6 @@ var (
 		PresIP:    "127.0.0.1/extron1",
 		CamIP:     "127.0.0.1/extron2",
 		CameraIP:  "127.0.0.1",
-		RoomID:    0,
 		PwrCtrlIp: "http://pwrctrlip.in.test.de",
 	}
 	CameraPreset = model.CameraPreset{

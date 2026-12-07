@@ -7256,7 +7256,9 @@ type CourseImportEvent struct {
 	EventId string `protobuf:"bytes,5,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
 	// Whether this event is included; an administrator may deselect single lectures
 	// (e.g. one already covered by a room the department switched away from).
-	Import        bool `protobuf:"varint,6,opt,name=import,proto3" json:"import,omitempty"`
+	Import bool `protobuf:"varint,6,opt,name=import,proto3" json:"import,omitempty"`
+	// The hall whose campus room the event is in; the stream is created in it.
+	LectureHallId uint32 `protobuf:"varint,7,opt,name=lecture_hall_id,json=lectureHallId,proto3" json:"lecture_hall_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7331,6 +7333,13 @@ func (x *CourseImportEvent) GetImport() bool {
 		return x.Import
 	}
 	return false
+}
+
+func (x *CourseImportEvent) GetLectureHallId() uint32 {
+	if x != nil {
+		return x.LectureHallId
+	}
+	return 0
 }
 
 // CourseImportContact is one person TUMonline lists against the course, with the main
@@ -14187,6 +14196,9 @@ type LectureHallAdmin struct {
 	// Empty until refreshLectureHallPresetsAdmin has fetched them at least once. Only
 	// ever populated for a hall with camera_ip set.
 	CameraPresets []*CameraPresetAdmin `protobuf:"bytes,9,rep,name=camera_presets,json=cameraPresets,proto3" json:"camera_presets,omitempty"`
+	// The room's ID in the campus management system, empty for none. The course import
+	// only searches halls that have one.
+	CampusRoomId  string `protobuf:"bytes,10,opt,name=campus_room_id,json=campusRoomId,proto3" json:"campus_room_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -14282,6 +14294,13 @@ func (x *LectureHallAdmin) GetCameraPresets() []*CameraPresetAdmin {
 		return x.CameraPresets
 	}
 	return nil
+}
+
+func (x *LectureHallAdmin) GetCampusRoomId() string {
+	if x != nil {
+		return x.CampusRoomId
+	}
+	return ""
 }
 
 // CameraPresetAdmin is a camera preset as an administrator manages it: named
@@ -14420,6 +14439,7 @@ type CreateLectureHallAdminRequest struct {
 	CamIp          string                 `protobuf:"bytes,5,opt,name=cam_ip,json=camIp,proto3" json:"cam_ip,omitempty"`
 	CameraIp       string                 `protobuf:"bytes,6,opt,name=camera_ip,json=cameraIp,proto3" json:"camera_ip,omitempty"`
 	PwrCtrlIp      string                 `protobuf:"bytes,7,opt,name=pwr_ctrl_ip,json=pwrCtrlIp,proto3" json:"pwr_ctrl_ip,omitempty"`
+	CampusRoomId   string                 `protobuf:"bytes,8,opt,name=campus_room_id,json=campusRoomId,proto3" json:"campus_room_id,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -14503,6 +14523,13 @@ func (x *CreateLectureHallAdminRequest) GetPwrCtrlIp() string {
 	return ""
 }
 
+func (x *CreateLectureHallAdminRequest) GetCampusRoomId() string {
+	if x != nil {
+		return x.CampusRoomId
+	}
+	return ""
+}
+
 type UpdateLectureHallAdminRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Id             uint32                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -14513,6 +14540,7 @@ type UpdateLectureHallAdminRequest struct {
 	CamIp          string                 `protobuf:"bytes,6,opt,name=cam_ip,json=camIp,proto3" json:"cam_ip,omitempty"`
 	CameraIp       string                 `protobuf:"bytes,7,opt,name=camera_ip,json=cameraIp,proto3" json:"camera_ip,omitempty"`
 	PwrCtrlIp      string                 `protobuf:"bytes,8,opt,name=pwr_ctrl_ip,json=pwrCtrlIp,proto3" json:"pwr_ctrl_ip,omitempty"`
+	CampusRoomId   string                 `protobuf:"bytes,9,opt,name=campus_room_id,json=campusRoomId,proto3" json:"campus_room_id,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -14599,6 +14627,13 @@ func (x *UpdateLectureHallAdminRequest) GetCameraIp() string {
 func (x *UpdateLectureHallAdminRequest) GetPwrCtrlIp() string {
 	if x != nil {
 		return x.PwrCtrlIp
+	}
+	return ""
+}
+
+func (x *UpdateLectureHallAdminRequest) GetCampusRoomId() string {
+	if x != nil {
+		return x.CampusRoomId
 	}
 	return ""
 }
@@ -21254,14 +21289,15 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\rdeleted_files\x18\t \x01(\rR\fdeletedFiles\x12#\n" +
 	"\rdeleted_bytes\x18\n" +
 	" \x01(\x04R\fdeletedBytes\x12\x16\n" +
-	"\x06errors\x18\v \x03(\tR\x06errors\"\xdd\x01\n" +
+	"\x06errors\x18\v \x03(\tR\x06errors\"\x85\x02\n" +
 	"\x11CourseImportEvent\x120\n" +
 	"\x05start\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x05start\x12,\n" +
 	"\x03end\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x03end\x12\x1b\n" +
 	"\troom_name\x18\x03 \x01(\tR\broomName\x12\x18\n" +
 	"\acomment\x18\x04 \x01(\tR\acomment\x12\x19\n" +
 	"\bevent_id\x18\x05 \x01(\tR\aeventId\x12\x16\n" +
-	"\x06import\x18\x06 \x01(\bR\x06import\"\x9e\x01\n" +
+	"\x06import\x18\x06 \x01(\bR\x06import\x12&\n" +
+	"\x0flecture_hall_id\x18\a \x01(\rR\rlectureHallId\"\x9e\x01\n" +
 	"\x13CourseImportContact\x12\x1d\n" +
 	"\n" +
 	"first_name\x18\x01 \x01(\tR\tfirstName\x12\x1b\n" +
@@ -21782,7 +21818,7 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\tstream_id\x18\x02 \x01(\rR\bstreamId\":\n" +
 	"\x19AbandonLectureCutResponse\x12\x1d\n" +
 	"\n" +
-	"left_uncut\x18\x01 \x03(\tR\tleftUncut\"\xa9\x02\n" +
+	"left_uncut\x18\x01 \x03(\tR\tleftUncut\"\xcf\x02\n" +
 	"\x10LectureHallAdmin\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12'\n" +
@@ -21792,7 +21828,9 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\x06cam_ip\x18\x06 \x01(\tR\x05camIp\x12\x1b\n" +
 	"\tcamera_ip\x18\a \x01(\tR\bcameraIp\x12\x1e\n" +
 	"\vpwr_ctrl_ip\x18\b \x01(\tR\tpwrCtrlIp\x12B\n" +
-	"\x0ecamera_presets\x18\t \x03(\v2\x1b.protobuf.CameraPresetAdminR\rcameraPresets\"\xa1\x01\n" +
+	"\x0ecamera_presets\x18\t \x03(\v2\x1b.protobuf.CameraPresetAdminR\rcameraPresets\x12$\n" +
+	"\x0ecampus_room_id\x18\n" +
+	" \x01(\tR\fcampusRoomId\"\xa1\x01\n" +
 	"\x11CameraPresetAdmin\x12&\n" +
 	"\x0flecture_hall_id\x18\x01 \x01(\rR\rlectureHallId\x12\x1b\n" +
 	"\tpreset_id\x18\x02 \x01(\rR\bpresetId\x12\x12\n" +
@@ -21801,7 +21839,7 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\n" +
 	"is_default\x18\x05 \x01(\bR\tisDefault\"`\n" +
 	"\x1dListLectureHallsAdminResponse\x12?\n" +
-	"\rlecture_halls\x18\x01 \x03(\v2\x1a.protobuf.LectureHallAdminR\flectureHalls\"\xe2\x01\n" +
+	"\rlecture_halls\x18\x01 \x03(\v2\x1a.protobuf.LectureHallAdminR\flectureHalls\"\x88\x02\n" +
 	"\x1dCreateLectureHallAdminRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12'\n" +
 	"\x0fstream_protocol\x18\x02 \x01(\rR\x0estreamProtocol\x12\x17\n" +
@@ -21809,7 +21847,8 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\apres_ip\x18\x04 \x01(\tR\x06presIp\x12\x15\n" +
 	"\x06cam_ip\x18\x05 \x01(\tR\x05camIp\x12\x1b\n" +
 	"\tcamera_ip\x18\x06 \x01(\tR\bcameraIp\x12\x1e\n" +
-	"\vpwr_ctrl_ip\x18\a \x01(\tR\tpwrCtrlIp\"\xf2\x01\n" +
+	"\vpwr_ctrl_ip\x18\a \x01(\tR\tpwrCtrlIp\x12$\n" +
+	"\x0ecampus_room_id\x18\b \x01(\tR\fcampusRoomId\"\x98\x02\n" +
 	"\x1dUpdateLectureHallAdminRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12'\n" +
@@ -21818,7 +21857,8 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\apres_ip\x18\x05 \x01(\tR\x06presIp\x12\x15\n" +
 	"\x06cam_ip\x18\x06 \x01(\tR\x05camIp\x12\x1b\n" +
 	"\tcamera_ip\x18\a \x01(\tR\bcameraIp\x12\x1e\n" +
-	"\vpwr_ctrl_ip\x18\b \x01(\tR\tpwrCtrlIp\"/\n" +
+	"\vpwr_ctrl_ip\x18\b \x01(\tR\tpwrCtrlIp\x12$\n" +
+	"\x0ecampus_room_id\x18\t \x01(\tR\fcampusRoomId\"/\n" +
 	"\x1dDeleteLectureHallAdminRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\"7\n" +
 	"%RefreshLectureHallPresetsAdminRequest\x12\x0e\n" +

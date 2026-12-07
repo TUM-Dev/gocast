@@ -35,6 +35,7 @@ const input: LectureHallInput = {
   camIp: "rtsp://0.0.0.0/cam",
   cameraIp: "",
   pwrCtrlIp: "",
+  campusRoomId: "12325",
 };
 
 beforeEach(() => {
