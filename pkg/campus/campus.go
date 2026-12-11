@@ -78,6 +78,9 @@ type Contact struct {
 	Role string
 	// Main marks the people responsible for the course, who get told about its import.
 	Main bool
+	// Lecturer marks those who teach the course rather than assist with it. Every Main
+	// contact is one.
+	Lecturer bool
 }
 
 type Catalog interface {

@@ -164,7 +164,7 @@ func (s Service) SyncCourse(course model.Course, creator model.User) {
 }
 
 // mayAssignHalls is whether creator decides that course is recorded: an administrator
-// does, and so does someone the campus system lists as its main lecturer. Anyone else
+// does, and so does someone the campus system lists as one of its lecturers. Anyone else
 // could otherwise schedule recordings for any course they know the ID of.
 func (s Service) mayAssignHalls(ctx context.Context, course model.Course, creator model.User) bool {
 	if creator.Can(model.PermAdministerServer) {
@@ -179,7 +179,7 @@ func (s Service) mayAssignHalls(ctx context.Context, course model.Course, creato
 		return false
 	}
 	return slices.ContainsFunc(contacts, func(c campus.Contact) bool {
-		return c.Main && strings.EqualFold(c.Username, creator.LrzID)
+		return c.Lecturer && strings.EqualFold(c.Username, creator.LrzID)
 	})
 }
 
