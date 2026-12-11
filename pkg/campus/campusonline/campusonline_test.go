@@ -188,7 +188,7 @@ func TestContactsMergesGroupsAndPrefersTheStaffAddress(t *testing.T) {
 	got, err := c.Contacts(context.Background(), "9")
 	require.NoError(t, err)
 	assert.Equal(t, []campus.Contact{
-		{Person: campus.Person{ID: "P1", Username: "ab12cde", Email: "ada@tum.de", GivenName: "Ada", Surname: "Lovelace"}, Role: "Main lecturer", Main: true},
+		{Person: campus.Person{ID: "P1", Username: "ab12cde", Email: "ada@tum.de", GivenName: "Ada", Surname: "Lovelace"}, Role: "Main lecturer", Main: true, Lecturer: true},
 		{Person: campus.Person{ID: "P2", Username: "cd34efg", Email: "alan@mytum.de", GivenName: "Alan", Surname: "Turing"}, Role: "Tutor"},
 	}, got)
 }

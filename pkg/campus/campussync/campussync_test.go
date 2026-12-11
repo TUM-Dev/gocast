@@ -124,14 +124,16 @@ func TestSyncEventsLeavesHallsUnassignedUnlessAsked(t *testing.T) {
 func TestMayAssignHalls(t *testing.T) {
 	course := model.Course{TUMOnlineIdentifier: "9"}
 	fake := &campustest.Fake{CourseContacts: map[string][]campus.Contact{"9": {
-		{Person: campus.Person{Username: "ge42abc"}, Main: true},
-		{Person: campus.Person{Username: "ge99xyz"}},
+		{Person: campus.Person{Username: "ge42abc"}, Main: true, Lecturer: true},
+		{Person: campus.Person{Username: "ge77lec"}, Lecturer: true},
+		{Person: campus.Person{Username: "ge99xyz"}, Role: "Tutor"},
 	}}}
 	s := service(fake, dao.DaoWrapper{})
 
 	assert.True(t, s.mayAssignHalls(context.Background(), course, model.User{Role: model.AdminType}), "an administrator")
 	assert.True(t, s.mayAssignHalls(context.Background(), course, model.User{Role: model.LecturerType, LrzID: "GE42ABC"}), "the main lecturer")
-	assert.False(t, s.mayAssignHalls(context.Background(), course, model.User{Role: model.LecturerType, LrzID: "ge99xyz"}), "a lecturer who isn't the main one")
+	assert.True(t, s.mayAssignHalls(context.Background(), course, model.User{Role: model.LecturerType, LrzID: "ge77lec"}), "another lecturer")
+	assert.False(t, s.mayAssignHalls(context.Background(), course, model.User{Role: model.LecturerType, LrzID: "ge99xyz"}), "a tutor")
 	assert.False(t, s.mayAssignHalls(context.Background(), course, model.User{Role: model.LecturerType}), "a lecturer without an LRZ ID")
 
 	fake.Err = errors.New("down")

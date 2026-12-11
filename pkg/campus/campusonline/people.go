@@ -16,14 +16,17 @@ import (
 // silently ignored. A claim the endpoint does not list answers 404.
 var personClaims = ptr("personClaims")
 
-const mainLecturer = "MAIN_LECTURER"
+const (
+	mainLecturer = "MAIN_LECTURER"
+	lecturer     = "LECTURER"
+)
 
 // accountLookups caps the account queries in flight at once.
 const accountLookups = 4
 
 // lectureshipRank orders the functions a person can hold in one course, so the one
 // that matters most is kept when they hold several.
-var lectureshipRank = map[string]int{mainLecturer: 0, "LECTURER": 1, "ASSISTANT": 2, "SUPERVISOR": 3, "TUTOR": 4}
+var lectureshipRank = map[string]int{mainLecturer: 0, lecturer: 1, "ASSISTANT": 2, "SUPERVISOR": 3, "TUTOR": 4}
 
 func (c *Client) Participants(ctx context.Context, courseID string) ([]campus.Person, error) {
 	resp, err := c.course.CourseRegistrationRestServiceGetCourseRegistrationsWithResponse(ctx, &course.CourseRegistrationRestServiceGetCourseRegistrationsParams{
@@ -99,9 +102,10 @@ func (c *Client) Contacts(ctx context.Context, courseID string) ([]campus.Contac
 	for _, id := range order {
 		l := byPerson[id]
 		contact := campus.Contact{
-			Person: accounts[id],
-			Role:   names[l.FunctionKey],
-			Main:   l.FunctionKey == mainLecturer,
+			Person:   accounts[id],
+			Role:     names[l.FunctionKey],
+			Main:     l.FunctionKey == mainLecturer,
+			Lecturer: l.FunctionKey == mainLecturer || l.FunctionKey == lecturer,
 		}
 		contact.ID = id
 		if claims := l.PersonClaims; claims != nil {
