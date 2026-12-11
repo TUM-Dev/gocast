@@ -83,7 +83,7 @@ func TestSyncEventsCreatesMissingStreamsAndDeletesCancelledOnes(t *testing.T) {
 	})
 
 	err := service(fake, dao.DaoWrapper{StreamsDao: streams, CoursesDao: courses, LectureHallsDao: halls}).
-		SyncEvents(context.Background(), model.Course{Model: gorm.Model{ID: 7}, TUMOnlineIdentifier: "9"})
+		SyncEvents(context.Background(), model.Course{Model: gorm.Model{ID: 7}, TUMOnlineIdentifier: "9"}, true)
 	require.NoError(t, err)
 
 	require.Len(t, saved.Streams, 2, "only the lectures without a stream get one")
@@ -97,6 +97,45 @@ func TestSyncEventsCreatesMissingStreamsAndDeletesCancelledOnes(t *testing.T) {
 	assert.NotEmpty(t, s.StreamKey)
 	assert.Equal(t, uint(106), saved.Streams[1].TUMOnlineEventID)
 	assert.Zero(t, saved.Streams[1].LectureHallID, "no hall has the room")
+}
+
+func TestSyncEventsLeavesHallsUnassignedUnlessAsked(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	streams := mock_dao.NewMockStreamsDao(ctrl)
+	courses := mock_dao.NewMockCoursesDao(ctrl)
+	halls := mock_dao.NewMockLectureHallsDao(ctrl)
+	halls.EXPECT().GetAllLectureHalls().Times(0)
+	fake := &campustest.Fake{Events: []campus.Event{{ID: "100", CourseID: "9", RoomID: "67761", Status: campus.EventConfirmed}}}
+	streams.EXPECT().DeleteStreamsWithTumID(gomock.Any())
+	streams.EXPECT().GetStreamByTumOnlineID(gomock.Any(), uint(100)).Return(model.Stream{}, gorm.ErrRecordNotFound)
+	var saved model.Course
+	courses.EXPECT().UpdateCourse(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, c model.Course) error {
+		saved = c
+		return nil
+	})
+
+	err := service(fake, dao.DaoWrapper{StreamsDao: streams, CoursesDao: courses, LectureHallsDao: halls}).
+		SyncEvents(context.Background(), model.Course{Model: gorm.Model{ID: 7}, TUMOnlineIdentifier: "9"}, false)
+	require.NoError(t, err)
+	require.Len(t, saved.Streams, 1)
+	assert.Zero(t, saved.Streams[0].LectureHallID)
+}
+
+func TestMayAssignHalls(t *testing.T) {
+	course := model.Course{TUMOnlineIdentifier: "9"}
+	fake := &campustest.Fake{CourseContacts: map[string][]campus.Contact{"9": {
+		{Person: campus.Person{Username: "ge42abc"}, Main: true},
+		{Person: campus.Person{Username: "ge99xyz"}},
+	}}}
+	s := service(fake, dao.DaoWrapper{})
+
+	assert.True(t, s.mayAssignHalls(context.Background(), course, model.User{Role: model.AdminType}), "an administrator")
+	assert.True(t, s.mayAssignHalls(context.Background(), course, model.User{Role: model.LecturerType, LrzID: "GE42ABC"}), "the main lecturer")
+	assert.False(t, s.mayAssignHalls(context.Background(), course, model.User{Role: model.LecturerType, LrzID: "ge99xyz"}), "a lecturer who isn't the main one")
+	assert.False(t, s.mayAssignHalls(context.Background(), course, model.User{Role: model.LecturerType}), "a lecturer without an LRZ ID")
+
+	fake.Err = errors.New("down")
+	assert.False(t, s.mayAssignHalls(context.Background(), course, model.User{Role: model.LecturerType, LrzID: "ge42abc"}), "contacts that fail to load")
 }
 
 func TestImportCandidates(t *testing.T) {
