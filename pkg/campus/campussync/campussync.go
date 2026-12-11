@@ -79,9 +79,10 @@ func (s Service) SyncEnrollments(ctx context.Context, courses []model.Course) {
 
 // SyncEvents creates a stream for each of the course's confirmed or planned lectures
 // that has none yet, and deletes the streams of cancelled or moved ones. A moved
-// lecture comes back as its successor. A new stream is in the hall with the lecture's
-// campus room, so it is recorded; in none if no hall has the room.
-func (s Service) SyncEvents(ctx context.Context, course model.Course) error {
+// lecture comes back as its successor. With assignHalls, a new stream is in the hall
+// with the lecture's campus room, so it is recorded; otherwise, or if no hall has the
+// room, it is in none until someone assigns one.
+func (s Service) SyncEvents(ctx context.Context, course model.Course, assignHalls bool) error {
 	if s.Schedule == nil {
 		return nil
 	}
@@ -116,7 +117,10 @@ func (s Service) SyncEvents(ctx context.Context, course model.Course) error {
 		}
 	}
 
-	halls := hallsByRoom(s.Dao.LectureHallsDao.GetAllLectureHalls())
+	var halls map[string]model.LectureHall
+	if assignHalls {
+		halls = hallsByRoom(s.Dao.LectureHallsDao.GetAllLectureHalls())
+	}
 	for _, e := range active {
 		id, ok := eventID(e)
 		if !ok {
@@ -146,15 +150,37 @@ func eventID(e campus.Event) (uint, bool) {
 	return uint(id), err == nil
 }
 
-// SyncCourse fetches a new course's lectures and enrolments in the background.
-func (s Service) SyncCourse(course model.Course) {
+// SyncCourse fetches a new course's lectures and enrolments in the background. Putting
+// the lectures in their halls schedules their recording, so that is left to the
+// creators who may decide it: see mayAssignHalls.
+func (s Service) SyncCourse(course model.Course, creator model.User) {
 	go func() {
 		ctx := context.Background()
-		if err := s.SyncEvents(ctx, course); err != nil {
+		if err := s.SyncEvents(ctx, course, s.mayAssignHalls(ctx, course, creator)); err != nil {
 			s.Log.Error("can't sync lectures", "err", err, "course", course.ID)
 		}
 		s.SyncEnrollments(ctx, []model.Course{course})
 	}()
+}
+
+// mayAssignHalls is whether creator decides that course is recorded: an administrator
+// does, and so does someone the campus system lists as its main lecturer. Anyone else
+// could otherwise schedule recordings for any course they know the ID of.
+func (s Service) mayAssignHalls(ctx context.Context, course model.Course, creator model.User) bool {
+	if creator.Can(model.PermAdministerServer) {
+		return true
+	}
+	if s.Staff == nil || creator.LrzID == "" {
+		return false
+	}
+	contacts, err := s.Staff.Contacts(ctx, course.TUMOnlineIdentifier)
+	if err != nil {
+		s.Log.Warn("can't load course contacts, leaving lectures without halls", "err", err, "course", course.ID)
+		return false
+	}
+	return slices.ContainsFunc(contacts, func(c campus.Contact) bool {
+		return c.Main && strings.EqualFold(c.Username, creator.LrzID)
+	})
 }
 
 // PrefetchCourses copies this and next semester's courses of the relevant
