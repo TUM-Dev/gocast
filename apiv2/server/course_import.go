@@ -90,7 +90,7 @@ func courseImportCourseMessage(course campussync.ImportCourse) *protobuf.CourseI
 			MainContact: contact.Main,
 		})
 	}
-	courseID, _ := strconv.Atoi(course.ID)
+	courseID, _ := strconv.ParseInt(course.ID, 10, 32)
 	return &protobuf.CourseImportCourse{
 		Title: course.Title,
 		// Default to the TUMonline course id, as the v1 page did since d04e1806. Admins
