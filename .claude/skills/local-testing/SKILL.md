@@ -51,7 +51,7 @@ pnpm --dir frontend install --frozen-lockfile && pnpm --dir frontend run build
 **3. Server.** Config comes from `./config.yaml` at the repo root.
 
 ```bash
-go run cmd/tumlive/main.go > server.log 2>&1 &
+go run ./cmd/tumlive > server.log 2>&1 &
 until curl -fsS -o /dev/null http://localhost:8081/login; do sleep 2; done
 ```
 
@@ -176,7 +176,7 @@ Not part of `make test`: these need the server and its database up.
 
 ## Shell gotchas
 
-- `pkill -f cmd/tumlive/main.go` does **not** stop the server. `go run` executes a
+- `pkill -f cmd/tumlive` does **not** stop the server. `go run` executes a
   compiled binary elsewhere; kill it by port:
   `kill "$(ss -lptn 'sport = :8081' | grep -oP 'pid=\K[0-9]+' | head -1)"`
 - Under zsh, `kill -0 "$(cat server.pid)"` in a readiness loop floods
