@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -18,9 +19,18 @@ import (
 // fakeAPI serves canned CAMPUSonline responses by method and path, and records the
 // query of each request.
 type fakeAPI struct {
-	t       *testing.T
-	routes  map[string]func(w http.ResponseWriter, r *http.Request)
+	t      *testing.T
+	routes map[string]func(w http.ResponseWriter, r *http.Request)
+	// The client sends some requests concurrently.
+	mu      sync.Mutex
 	queries map[string][]string
+}
+
+// sent returns the query strings of the requests to key, in the order they arrived.
+func (f *fakeAPI) sent(key string) []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.queries[key]...)
 }
 
 func newClient(t *testing.T, routes map[string]func(w http.ResponseWriter, r *http.Request)) (*Client, *fakeAPI) {
@@ -45,7 +55,9 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.t.Errorf("%s %s without the token", r.Method, r.URL.Path)
 	}
 	key := r.Method + " " + r.URL.Path
+	f.mu.Lock()
 	f.queries[key] = append(f.queries[key], r.URL.RawQuery)
+	f.mu.Unlock()
 	handler, ok := f.routes[key]
 	if !ok {
 		f.t.Errorf("unexpected request %s", key)
@@ -97,7 +109,7 @@ func TestCoursesFollowsTheCursor(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, got, 2)
 	assert.Equal(t, "950944516", got[1].ID)
-	assert.Contains(t, api.queries["GET /co-tm-core/course/api/courses"][0], "semester_key=2026W")
+	assert.Contains(t, api.sent("GET /co-tm-core/course/api/courses")[0], "semester_key=2026W")
 }
 
 func TestCourseEventsAreInTheUniversityTimeZone(t *testing.T) {
@@ -136,7 +148,7 @@ func TestRoomEventsCoversWholeDays(t *testing.T) {
 	require.NoError(t, err)
 	// The last day's lectures are later than midnight but still in range.
 	require.Len(t, got, 2)
-	q := api.queries["GET /co-res-core/appointment/api/appointments"][0]
+	q := api.sent("GET /co-res-core/appointment/api/appointments")[0]
 	assert.Contains(t, q, "start_at=2026-10-26")
 	assert.Contains(t, q, "end_at=2026-11-02")
 }
@@ -152,7 +164,7 @@ func TestParticipantsAsksForTheMatriculationNumber(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []campus.Person{{ID: "AA", MatriculationNumber: "01234567", GivenName: "Ada", Surname: "Lovelace"}}, got)
 	// Without expand the API drops the claims silently.
-	q := api.queries["GET /co-tm-core/course/api/registrations"][0]
+	q := api.sent("GET /co-tm-core/course/api/registrations")[0]
 	assert.Contains(t, q, "expand=personClaims")
 	assert.Contains(t, q, "claim=CO_CLAIM_MATRICULATION_NUMBER")
 }
@@ -195,7 +207,7 @@ func TestSubtreeWalksDownFromTheRoots(t *testing.T) {
 	got, err = c.Subtree(context.Background(), []string{"53597"})
 	require.NoError(t, err)
 	assert.Equal(t, map[string]bool{"53597": true}, got)
-	assert.Len(t, api.queries["GET /co-brm-core/org/api/organisations"], 1, "the tree is loaded once")
+	assert.Len(t, api.sent("GET /co-brm-core/org/api/organisations"), 1, "the tree is loaded once")
 }
 
 func TestAnUnreleasedEndpointSaysSo(t *testing.T) {
