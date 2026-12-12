@@ -235,10 +235,16 @@ func (c *Course) NextLectureHasReachedTimeSlot(u *User) bool {
 
 // GetNextLecture returns the next lecture of the course
 func (c *Course) GetNextLecture(u *User) *Stream {
+	lecture, _ := c.getNextLecture(u, false)
+	return &lecture
+}
+
+func (c *Course) getNextLecture(u *User, includePrivate bool) (Stream, time.Time) {
 	var earliestLecture Stream
-	earliestLectureDate := time.Now().Add(time.Hour * 24 * 365 * 10) // 10 years from now.
+	now := time.Now()
+	earliestLectureDate := now.Add(time.Hour * 24 * 365 * 10) // 10 years from now.
 	for _, s := range c.Streams {
-		if s.Private && (u == nil || (c != nil && !u.IsAdminOfCourse(*c))) {
+		if s.Private && !includePrivate && (u == nil || !u.IsAdminOfCourse(*c)) {
 			continue
 		}
 		// A live stream is current, not upcoming, even if its scheduled start time is
@@ -247,12 +253,12 @@ func (c *Course) GetNextLecture(u *User) *Stream {
 		if s.LiveNow {
 			continue
 		}
-		if s.Start.Before(earliestLectureDate) && s.End.After(time.Now()) {
+		if s.Start.Before(earliestLectureDate) && s.End.After(now) {
 			earliestLectureDate = s.Start
 			earliestLecture = s
 		}
 	}
-	return &earliestLecture
+	return earliestLecture, earliestLectureDate
 }
 
 // GetLastRecording returns the most recent lecture of the course
@@ -287,17 +293,8 @@ func (c *Course) GetLiveStreams() []Stream {
 
 // GetNextLectureDate returns the next lecture date of the course
 func (c *Course) GetNextLectureDate() time.Time {
-	// TODO: Refactor this with IsNextLectureSelfStream when the sorting error fixed
-	earliestLectureDate := time.Now().Add(time.Hour * 24 * 365 * 10) // 10 years from now.
-	for _, s := range c.Streams {
-		if s.LiveNow {
-			continue
-		}
-		if s.Start.Before(earliestLectureDate) && s.End.After(time.Now()) {
-			earliestLectureDate = s.Start
-		}
-	}
-	return earliestLectureDate
+	_, date := c.getNextLecture(nil, true)
+	return date
 }
 
 // IsNextLectureSelfStream checks whether the next lecture is a self stream

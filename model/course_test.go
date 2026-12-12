@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"gorm.io/gorm"
@@ -143,5 +144,46 @@ func TestUniqueCourses(t *testing.T) {
 	}
 	if got := UniqueCourses(nil); got == nil || len(got) != 0 {
 		t.Errorf("UniqueCourses(nil) = %#v, want an empty non-nil slice", got)
+	}
+}
+
+func TestCourseNextLectureMethodsChooseEarliestEligibleStream(t *testing.T) {
+	now := time.Now()
+	earliest := Stream{Start: now.Add(2 * time.Hour), End: now.Add(3 * time.Hour)}
+	later := Stream{Start: now.Add(4 * time.Hour), End: now.Add(5 * time.Hour)}
+	live := Stream{Start: now.Add(time.Hour), End: now.Add(2 * time.Hour), LiveNow: true}
+	expired := Stream{Start: now.Add(-2 * time.Hour), End: now.Add(-time.Hour)}
+	course := Course{Streams: []Stream{later, live, expired, earliest}}
+
+	next := course.GetNextLecture(nil)
+	if !next.Start.Equal(earliest.Start) {
+		t.Errorf("GetNextLecture() = %v, want earliest stream at %v", next.Start, earliest.Start)
+	}
+	if got := course.GetNextLectureDate(); !got.Equal(earliest.Start) {
+		t.Errorf("GetNextLectureDate() = %v, want %v", got, earliest.Start)
+	}
+	if !course.IsNextLectureSelfStream(nil) {
+		t.Error("IsNextLectureSelfStream() = false, want true for the earliest self stream")
+	}
+}
+
+func TestCourseNextLectureDateIncludesPrivateStreams(t *testing.T) {
+	now := time.Now()
+	private := Stream{
+		Start:   now.Add(time.Hour),
+		End:     now.Add(2 * time.Hour),
+		Private: true,
+	}
+	public := Stream{
+		Start: now.Add(3 * time.Hour),
+		End:   now.Add(4 * time.Hour),
+	}
+	course := Course{Streams: []Stream{public, private}}
+
+	if got := course.GetNextLectureDate(); !got.Equal(private.Start) {
+		t.Errorf("GetNextLectureDate() = %v, want private stream at %v", got, private.Start)
+	}
+	if got := course.GetNextLecture(nil).Start; !got.Equal(public.Start) {
+		t.Errorf("GetNextLecture(nil) = %v, want public stream at %v", got, public.Start)
 	}
 }
