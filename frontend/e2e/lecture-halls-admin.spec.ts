@@ -21,6 +21,14 @@ async function removeNamedHalls(playwright: { request: APIRequest }, name: strin
       expect(deleted.status()).toBe(200);
     }
   }
+
+  const remaining = await context.get("/api/v2/admin/lecture-halls", { headers });
+  expect(remaining.status()).toBe(200);
+  const remainingHalls = (await remaining.json()) as {
+    lectureHalls?: Array<{ name: string }>;
+  };
+  expect(remainingHalls.lectureHalls?.some((hall) => hall.name === name)).toBe(false);
+  await context.dispose();
 }
 
 /**
@@ -212,7 +220,7 @@ test.describe("managing a lecture hall end to end", () => {
       false,
     );
     await row.getByRole("button", { name: "Save" }).click();
-    await expect(row.getByText("Saved")).toHaveCount(0);
+    await expect(row.getByText("Saved", { exact: true })).toHaveCount(0);
     await editLocationTag.fill(originalLocationTag);
 
     await expect(row).toBeVisible();
@@ -227,7 +235,7 @@ test.describe("managing a lecture hall end to end", () => {
       .fill("rtsp://0.0.0.0/pres");
     await expect(row.getByText("Unsaved changes")).toBeVisible();
     await row.getByRole("button", { name: "Save" }).click();
-    await expect(row.getByText("Saved")).toBeVisible();
+    await expect(row.getByText("Saved", { exact: true })).toBeVisible();
     await expect(row.getByRole("button", { name: "Save" })).toBeDisabled();
 
     // The edit survives a reload, i.e. it was actually persisted.
@@ -288,11 +296,12 @@ test.describe("camera preset management", () => {
     await removeNamedHalls(playwright, "E2E_HS_CAM");
     await login(page, users.admin, "/admin/lecture-halls");
     await page.getByRole("link", { name: "+ New Lecture Hall" }).click();
+    await expect(page).toHaveURL("/admin/lecture-halls/new");
     await page
-      .getByRole("textbox", { name: "Display name", exact: true })
+      .locator("#lh-form-name")
       .fill("E2E_HS_CAM");
-    await page.getByLabel("Recorder location tag").fill("TUM.5602.EG.CAM");
-    await page.getByLabel("Axis camera", { exact: true }).fill("10.0.0.9");
+    await page.locator("#lh-form-location-tag").fill("TUM.5602.EG.CAM");
+    await page.locator("#lh-form-camera-ip").fill("10.0.0.9");
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL("/admin/lecture-halls");
 
@@ -380,11 +389,12 @@ test.describe("camera preset management", () => {
     await removeNamedHalls(playwright, "E2E_HS_CAM_FAIL");
     await login(page, users.admin, "/admin/lecture-halls");
     await page.getByRole("link", { name: "+ New Lecture Hall" }).click();
+    await expect(page).toHaveURL("/admin/lecture-halls/new");
     await page
-      .getByRole("textbox", { name: "Display name", exact: true })
+      .locator("#lh-form-name")
       .fill("E2E_HS_CAM_FAIL");
-    await page.getByLabel("Recorder location tag").fill("TUM.5602.EG.CAMFAIL");
-    await page.getByLabel("Axis camera", { exact: true }).fill("10.0.0.9");
+    await page.locator("#lh-form-location-tag").fill("TUM.5602.EG.CAMFAIL");
+    await page.locator("#lh-form-camera-ip").fill("10.0.0.9");
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL("/admin/lecture-halls");
 
