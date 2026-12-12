@@ -258,7 +258,6 @@ async function snapshotPreset(row: Row, preset: CameraPreset): Promise<void> {
         v-for="row in filteredRows"
         :key="row.hall.id"
         class="flex flex-col gap-4 rounded-lg border p-4 dark:border-gray-800"
-        @input="row.saved = false"
         @submit.prevent="save(row)"
       >
         <div class="flex flex-wrap items-center gap-2">
@@ -270,7 +269,7 @@ async function snapshotPreset(row: Row, preset: CameraPreset): Promise<void> {
             <i class="fa fa-triangle-exclamation mr-1"></i> Unsaved changes
           </span>
           <span
-            v-if="row.saved"
+            v-if="row.saved && !changed(row)"
             class="flex items-center rounded-full border border-green-300 bg-green-100/50 px-2 py-1 text-xs font-light text-green-700 dark:border-green-900 dark:bg-green-950 dark:text-green-400"
           >
             <i class="fa fa-check mr-1"></i> Saved
