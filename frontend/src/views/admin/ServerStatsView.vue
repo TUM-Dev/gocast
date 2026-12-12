@@ -9,9 +9,7 @@ import { usageCharts, usageCounters } from "@/lib/usage-stats";
 import { redirectToLogin, useAuthStore } from "@/stores/auth";
 
 /**
- * Server-wide usage statistics: the same charts and quick counters the old page drew
- * with Chart.js, now fed by getServerStats instead of api/statistics.go's
- * courseID == 0 case.
+ * Server-wide usage statistics, fed by the getServerStats RPC.
  */
 const auth = useAuthStore();
 

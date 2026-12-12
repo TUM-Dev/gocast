@@ -93,8 +93,7 @@ func courseImportCourseMessage(course campussync.ImportCourse) *protobuf.CourseI
 	courseID, _ := strconv.ParseInt(course.ID, 10, 32)
 	return &protobuf.CourseImportCourse{
 		Title: course.Title,
-		// Default to the TUMonline course id, as the v1 page did since d04e1806. Admins
-		// can edit it before importing.
+		// Default to the TUMonline course id. Admins can edit it before importing.
 		Slug:     course.ID,
 		CourseId: int32(courseID),
 		Language: course.Language,
@@ -107,8 +106,7 @@ func courseImportCourseMessage(course campussync.ImportCourse) *protobuf.CourseI
 // ImportCourseImportCourses creates a course and its streams for each selected course,
 // then emails its main contact an activation (or opt-out) link. A failure importing
 // one course does not stop the others; the response reports each outcome so nothing
-// is silently dropped, unlike the v1 handler this replaces, which concatenated errors
-// into one string and either 500'd every course or reported none at all.
+// is silently dropped.
 func (a *API) ImportCourseImportCourses(ctx context.Context, req *protobuf.CourseImportRequest) (*protobuf.CourseImportResponse, error) {
 	if req.GetTerm() != "W" && req.GetTerm() != "S" {
 		return nil, e.WithStatus(http.StatusBadRequest, errors.New("term must be 'W' or 'S'"))
@@ -203,8 +201,7 @@ func (a *API) importOneCourse(
 	course.Streams = streams
 
 	// !optIn: for an opt-out course, the row is created live (kept) rather than
-	// soft-deleted until someone activates it -- matches CreateCourse's keep parameter
-	// in the v1 handler this replaces.
+	// soft-deleted until someone activates it.
 	if err := a.dao.CoursesDao.CreateCourse(ctx, &course, !optIn); err != nil {
 		return fmt.Errorf("creating the course: %w", err)
 	}
@@ -219,7 +216,7 @@ func (a *API) importOneCourse(
 			a.log.Error("can't find user for course import contact", "email", contact.GetEmail(), "err", err)
 			continue
 		}
-		// Wait a bit, otherwise LDAP locks us out -- carried over from the v1 handler.
+		// Wait a bit, otherwise LDAP locks us out.
 		time.Sleep(time.Millisecond * 200)
 		user.Name = contact.GetFirstName() + " " + contact.GetLastName()
 		user.Role = model.LecturerType
@@ -240,8 +237,7 @@ func (a *API) importOneCourse(
 		}, admin.Email.String, subject); err != nil {
 			a.log.Error("can't send course import email", "course", course.Name, "email", admin.Email.String, "err", err)
 		}
-		// A tenth of a second delay, being nice to our mailrelay -- carried over from
-		// the v1 handler.
+		// A tenth of a second delay, being nice to our mailrelay.
 		time.Sleep(time.Millisecond * 100)
 	}
 

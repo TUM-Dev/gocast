@@ -112,15 +112,12 @@ func serverStatsSeries(label string, stats []dao.Stat) *protobuf.ServerStatsSeri
 	return &protobuf.ServerStatsSeries{Label: label, Points: points}
 }
 
-// ExportServerStats bundles the same data GetServerStats renders into charts as a
-// single downloadable file, mirroring api/statistics.go's exportStats for its
-// courseID == 0 case.
+// ExportServerStats provides the server-wide statistics as a single downloadable file.
 func (a *API) ExportServerStats(ctx context.Context, req *protobuf.ExportServerStatsRequest) (*httpbody.HttpBody, error) {
 	return a.exportUsageStats(serverStatsCourseID, req.GetFormat())
 }
 
-// exportUsageStats renders usageStats as the file v1's exportStats produced, with the
-// same entry names, so a spreadsheet built on the old export keeps working.
+// exportUsageStats renders usageStats using the established JSON and CSV entry names.
 func (a *API) exportUsageStats(courseID uint, format string) (*httpbody.HttpBody, error) {
 	if format != "json" && format != "csv" {
 		return nil, e.WithStatus(http.StatusBadRequest, errors.New("format must be 'json' or 'csv'"))
