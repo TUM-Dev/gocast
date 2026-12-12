@@ -27,7 +27,10 @@ export const enum StreamProtocol {
 
 export interface LectureHall {
   id: number;
+  /** Human-readable name shown in the UI. */
   name: string;
+  /** Recorder-safe location included in the lecture-hall iCal feed. */
+  locationTag: string;
   streamProtocol: StreamProtocol;
   combIp: string;
   presIp: string;
@@ -62,6 +65,7 @@ function toCameraPreset(preset: CameraPresetAdmin): CameraPreset {
 /** The fields a create or update request carries; the id is only in the latter. */
 export interface LectureHallInput {
   name: string;
+  locationTag: string;
   streamProtocol: StreamProtocol;
   combIp: string;
   presIp: string;
@@ -75,6 +79,7 @@ function toLectureHall(lh: LectureHallAdmin): LectureHall {
   return {
     id: lh.id,
     name: lh.name,
+    locationTag: lh.locationTag,
     streamProtocol: lh.streamProtocol as StreamProtocol,
     combIp: lh.combIp,
     presIp: lh.presIp,

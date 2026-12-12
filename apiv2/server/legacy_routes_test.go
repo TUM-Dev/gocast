@@ -209,7 +209,7 @@ func TestTokenProxy(t *testing.T) {
 
 func TestLectureHallSchedule(t *testing.T) {
 	results := []dao.CalendarResult{
-		{StreamID: 1, Created: time.Now(), Start: time.Now(), End: time.Now(), CourseName: "FPV", LectureHallName: "HS1"},
+		{StreamID: 1, Created: time.Now(), Start: time.Now(), End: time.Now(), CourseName: "FPV", LectureHallLocationTag: "TUM.5602.EG.001"},
 		{StreamID: 2, Created: time.Now(), Start: time.Now(), End: time.Now(), CourseName: "A & B"},
 	}
 	var want bytes.Buffer
@@ -242,6 +242,7 @@ func TestLectureHallSchedule(t *testing.T) {
 				assert.Equal(t, "text/calendar", rec.Header().Get("Content-Type"))
 				assert.Equal(t, want.String(), rec.Body.String())
 				assert.Contains(t, rec.Body.String(), "SUMMARY:A & B")
+				assert.Contains(t, rec.Body.String(), "LOCATION:TUM.5602.EG.001")
 			})
 			t.Run("a student is limited to their own courses", func(t *testing.T) {
 				ctx := testutils.TUMLiveContextStudent

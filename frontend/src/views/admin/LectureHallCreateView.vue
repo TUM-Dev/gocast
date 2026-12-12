@@ -13,6 +13,7 @@ const router = useRouter();
 
 const form = reactive<LectureHallInput>({
   name: "",
+  locationTag: "",
   streamProtocol: StreamProtocol.RTSP,
   combIp: "",
   presIp: "",
@@ -48,6 +49,7 @@ async function submit(): Promise<void> {
     await createLectureHall({
       ...form,
       name: form.name.trim(),
+      locationTag: form.locationTag.trim(),
       combIp: form.combIp.trim(),
       presIp: form.presIp.trim(),
       camIp: form.camIp.trim(),
@@ -84,18 +86,34 @@ async function submit(): Promise<void> {
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="flex flex-col gap-1 text-sm">
             <label for="lh-form-name" class="text-2"
-              >Name <span class="text-red-600 dark:text-red-400" aria-hidden="true">*</span></label
+              >Display name <span class="text-red-600 dark:text-red-400" aria-hidden="true">*</span></label
             >
             <input
               id="lh-form-name"
               v-model="form.name"
               type="text"
-              placeholder="FMI_HS1"
+              placeholder="FMI HS1"
               autofocus
               required
               class="tum-live-input"
             />
-            <p class="text-5 text-xs">As the hall is named in SMP, e.g. room_00_13_009A.</p>
+            <p class="text-5 text-xs">A human-readable name shown in GoCast.</p>
+          </div>
+          <div class="flex flex-col gap-1 text-sm">
+            <label for="lh-form-location-tag" class="text-2"
+              >Recorder location tag <span class="text-red-600 dark:text-red-400" aria-hidden="true">*</span></label
+            >
+            <input
+              id="lh-form-location-tag"
+              v-model="form.locationTag"
+              type="text"
+              placeholder="TUM.5602.EG.001"
+              pattern="[A-Za-z](?:[A-Za-z0-9._ \-]*[A-Za-z0-9._ ])?"
+              title="Start with a letter; use only letters, numbers, spaces, periods, underscores or hyphens; do not end with a hyphen."
+              required
+              class="tum-live-input"
+            />
+            <p class="text-5 text-xs">Used as the iCal location sent to the recorder.</p>
           </div>
           <div class="flex flex-col gap-1 text-sm">
             <span class="text-2">Stream protocol</span>
@@ -208,7 +226,7 @@ async function submit(): Promise<void> {
           <button
             type="submit"
             class="tum-live-button-primary px-4 py-2 text-sm"
-            :disabled="saving || !form.name.trim()"
+            :disabled="saving || !form.name.trim() || !form.locationTag.trim()"
           >
             {{ saving ? "Creating…" : "Create" }}
           </button>

@@ -114,6 +114,46 @@ test.describe("the lecture halls admin API", () => {
  * three without one test depending on another's mutation surviving out of order.
  */
 test.describe("managing a lecture hall end to end", () => {
+  test("rejects recorder location tags that do not match the recorder format", async ({
+    page,
+  }) => {
+    await login(page, users.admin, "/admin/lecture-halls/new");
+
+    const createLocationTag = page.getByLabel("Recorder location tag");
+    await page.getByRole("textbox", { name: "Display name", exact: true }).fill("E2E invalid");
+    await createLocationTag.fill("1TUM.5602");
+    expect(await createLocationTag.evaluate((input: HTMLInputElement) => input.validity.patternMismatch)).toBe(
+      true,
+    );
+
+    let createRequested = false;
+    page.on("request", (request) => {
+      if (request.url().includes("/api/v2/admin/lecture-halls") && request.method() === "POST") {
+        createRequested = true;
+      }
+    });
+    await page.getByRole("button", { name: "Create" }).click();
+    await expect(page).toHaveURL("/admin/lecture-halls/new");
+    expect(createRequested).toBe(false);
+
+    await login(page, users.admin, "/admin/lecture-halls");
+    const row = page.locator("form").filter({ hasText: "HS001" });
+    const editLocationTag = row.getByLabel("Recorder location tag");
+    await editLocationTag.fill("TUM-");
+    expect(await editLocationTag.evaluate((input: HTMLInputElement) => input.validity.patternMismatch)).toBe(
+      true,
+    );
+
+    let updateRequested = false;
+    page.on("request", (request) => {
+      if (/\/api\/v2\/admin\/lecture-halls\/\d+$/.test(request.url()) && request.method() === "PATCH") {
+        updateRequested = true;
+      }
+    });
+    await row.getByRole("button", { name: "Save" }).click();
+    expect(updateRequested).toBe(false);
+  });
+
   test("a hall created, edited and deleted behaves at every step", async ({
     page,
   }) => {
@@ -122,18 +162,36 @@ test.describe("managing a lecture hall end to end", () => {
     await page.getByRole("link", { name: "+ New Lecture Hall" }).click();
     await expect(page).toHaveURL("/admin/lecture-halls/new");
 
-    // By role rather than by label: the create form marks Name required with an
-    // aria-hidden asterisk inside the <label>, so the label's text is "Name *" and
-    // only the accessible name is "Name". getByLabel matches the former.
+    // By role rather than by label: the create form marks Display name required with an
+    // aria-hidden asterisk inside the <label>.
     await page
-      .getByRole("textbox", { name: "Name", exact: true })
+      .getByRole("textbox", { name: "Display name", exact: true })
       .fill("E2E_HS1");
+    const createLocationTag = page.getByLabel("Recorder location tag");
+    await createLocationTag.fill("1TUM.5602.EG.E2E");
+    expect(await createLocationTag.evaluate((input: HTMLInputElement) => input.validity.valid)).toBe(
+      false,
+    );
+    await page.getByRole("button", { name: "Create" }).click();
+    await expect(page).toHaveURL("/admin/lecture-halls/new");
+
+    await createLocationTag.fill("TUM.5602.EG.E2E");
     await page.getByLabel("Camera", { exact: true }).fill("rtsp://0.0.0.0/cam");
     await page.getByRole("button", { name: "Create" }).click();
 
     // Back on the list, with the new hall's form visible.
     await expect(page).toHaveURL("/admin/lecture-halls");
     const row = page.locator("form").filter({ hasText: "E2E_HS1" });
+    const editLocationTag = row.getByLabel("Recorder location tag");
+    const originalLocationTag = await editLocationTag.inputValue();
+    await editLocationTag.fill("TUM.5602.EG.E2E-");
+    expect(await editLocationTag.evaluate((input: HTMLInputElement) => input.validity.valid)).toBe(
+      false,
+    );
+    await row.getByRole("button", { name: "Save" }).click();
+    await expect(row.getByText("Saved")).toHaveCount(0);
+    await editLocationTag.fill(originalLocationTag);
+
     await expect(row).toBeVisible();
     await expect(row.getByLabel("Camera", { exact: true })).toHaveValue(
       "rtsp://0.0.0.0/cam",
@@ -170,7 +228,7 @@ test.describe("managing a lecture hall end to end", () => {
     await login(page, users.admin, "/admin/lecture-halls");
 
     const row = page.locator("form").filter({ hasText: "HS001" });
-    const nameInput = row.getByLabel("Name", { exact: true });
+    const nameInput = row.getByLabel("Display name", { exact: true });
     const original = await nameInput.inputValue();
 
     await nameInput.fill(`${original}-changed`);
@@ -206,8 +264,9 @@ test.describe("camera preset management", () => {
     await login(page, users.admin, "/admin/lecture-halls");
     await page.getByRole("link", { name: "+ New Lecture Hall" }).click();
     await page
-      .getByRole("textbox", { name: "Name", exact: true })
+      .getByRole("textbox", { name: "Display name", exact: true })
       .fill("E2E_HS_CAM");
+    await page.getByLabel("Recorder location tag").fill("TUM.5602.EG.CAM");
     await page.getByLabel("Axis camera", { exact: true }).fill("10.0.0.9");
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL("/admin/lecture-halls");
@@ -295,8 +354,9 @@ test.describe("camera preset management", () => {
     await login(page, users.admin, "/admin/lecture-halls");
     await page.getByRole("link", { name: "+ New Lecture Hall" }).click();
     await page
-      .getByRole("textbox", { name: "Name", exact: true })
+      .getByRole("textbox", { name: "Display name", exact: true })
       .fill("E2E_HS_CAM_FAIL");
+    await page.getByLabel("Recorder location tag").fill("TUM.5602.EG.CAMFAIL");
     await page.getByLabel("Axis camera", { exact: true }).fill("10.0.0.9");
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL("/admin/lecture-halls");

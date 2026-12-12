@@ -21,7 +21,7 @@ UID:sdfg9438wpwoskegt{{$event.StreamID}}
 DTSTART;TZID=W. Europe Standard Time:{{$event.IsoStart}}
 DTEND;TZID=W. Europe Standard Time:{{$event.IsoEnd}}
 DTSTAMP:{{$event.IsoCreated}}
-LOCATION:{{if $event.LectureHallName}}{{$event.LectureHallName}}{{else}}Selfstream{{end}}
+LOCATION:{{if $event.LectureHallLocationTag}}{{$event.LectureHallLocationTag}}{{else}}Selfstream{{end}}
 SUMMARY:{{$event.CourseName}}
 DESCRIPTION:{{$event.StreamID}}
 END:VEVENT

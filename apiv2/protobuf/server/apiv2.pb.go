@@ -14181,7 +14181,7 @@ func (x *AbandonLectureCutResponse) GetLeftUncut() []string {
 type LectureHallAdmin struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    uint32                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	// As the hall is named in SMP, e.g. room_00_13_009A -- not a free-form label.
+	// Human-readable name shown in the UI.
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// 1 = rtsp, 2 = srt; mirrors model.StreamProtocol.
 	StreamProtocol uint32 `protobuf:"varint,3,opt,name=stream_protocol,json=streamProtocol,proto3" json:"stream_protocol,omitempty"`
@@ -14198,7 +14198,9 @@ type LectureHallAdmin struct {
 	CameraPresets []*CameraPresetAdmin `protobuf:"bytes,9,rep,name=camera_presets,json=cameraPresets,proto3" json:"camera_presets,omitempty"`
 	// The room's ID in the campus management system, empty for none. The course import
 	// only searches halls that have one.
-	CampusRoomId  string `protobuf:"bytes,10,opt,name=campus_room_id,json=campusRoomId,proto3" json:"campus_room_id,omitempty"`
+	CampusRoomId string `protobuf:"bytes,10,opt,name=campus_room_id,json=campusRoomId,proto3" json:"campus_room_id,omitempty"`
+	// Recorder-safe location included in the lecture-hall iCal feed.
+	LocationTag   string `protobuf:"bytes,11,opt,name=location_tag,json=locationTag,proto3" json:"location_tag,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -14299,6 +14301,13 @@ func (x *LectureHallAdmin) GetCameraPresets() []*CameraPresetAdmin {
 func (x *LectureHallAdmin) GetCampusRoomId() string {
 	if x != nil {
 		return x.CampusRoomId
+	}
+	return ""
+}
+
+func (x *LectureHallAdmin) GetLocationTag() string {
+	if x != nil {
+		return x.LocationTag
 	}
 	return ""
 }
@@ -14431,17 +14440,20 @@ func (x *ListLectureHallsAdminResponse) GetLectureHalls() []*LectureHallAdmin {
 }
 
 type CreateLectureHallAdminRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Name           string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	StreamProtocol uint32                 `protobuf:"varint,2,opt,name=stream_protocol,json=streamProtocol,proto3" json:"stream_protocol,omitempty"`
-	CombIp         string                 `protobuf:"bytes,3,opt,name=comb_ip,json=combIp,proto3" json:"comb_ip,omitempty"`
-	PresIp         string                 `protobuf:"bytes,4,opt,name=pres_ip,json=presIp,proto3" json:"pres_ip,omitempty"`
-	CamIp          string                 `protobuf:"bytes,5,opt,name=cam_ip,json=camIp,proto3" json:"cam_ip,omitempty"`
-	CameraIp       string                 `protobuf:"bytes,6,opt,name=camera_ip,json=cameraIp,proto3" json:"camera_ip,omitempty"`
-	PwrCtrlIp      string                 `protobuf:"bytes,7,opt,name=pwr_ctrl_ip,json=pwrCtrlIp,proto3" json:"pwr_ctrl_ip,omitempty"`
-	CampusRoomId   string                 `protobuf:"bytes,8,opt,name=campus_room_id,json=campusRoomId,proto3" json:"campus_room_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Human-readable name shown in the UI.
+	Name           string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	StreamProtocol uint32 `protobuf:"varint,2,opt,name=stream_protocol,json=streamProtocol,proto3" json:"stream_protocol,omitempty"`
+	CombIp         string `protobuf:"bytes,3,opt,name=comb_ip,json=combIp,proto3" json:"comb_ip,omitempty"`
+	PresIp         string `protobuf:"bytes,4,opt,name=pres_ip,json=presIp,proto3" json:"pres_ip,omitempty"`
+	CamIp          string `protobuf:"bytes,5,opt,name=cam_ip,json=camIp,proto3" json:"cam_ip,omitempty"`
+	CameraIp       string `protobuf:"bytes,6,opt,name=camera_ip,json=cameraIp,proto3" json:"camera_ip,omitempty"`
+	PwrCtrlIp      string `protobuf:"bytes,7,opt,name=pwr_ctrl_ip,json=pwrCtrlIp,proto3" json:"pwr_ctrl_ip,omitempty"`
+	CampusRoomId   string `protobuf:"bytes,8,opt,name=campus_room_id,json=campusRoomId,proto3" json:"campus_room_id,omitempty"`
+	// Must match the location format accepted by Extron recorders.
+	LocationTag   string `protobuf:"bytes,9,opt,name=location_tag,json=locationTag,proto3" json:"location_tag,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateLectureHallAdminRequest) Reset() {
@@ -14530,19 +14542,29 @@ func (x *CreateLectureHallAdminRequest) GetCampusRoomId() string {
 	return ""
 }
 
+func (x *CreateLectureHallAdminRequest) GetLocationTag() string {
+	if x != nil {
+		return x.LocationTag
+	}
+	return ""
+}
+
 type UpdateLectureHallAdminRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Id             uint32                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name           string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	StreamProtocol uint32                 `protobuf:"varint,3,opt,name=stream_protocol,json=streamProtocol,proto3" json:"stream_protocol,omitempty"`
-	CombIp         string                 `protobuf:"bytes,4,opt,name=comb_ip,json=combIp,proto3" json:"comb_ip,omitempty"`
-	PresIp         string                 `protobuf:"bytes,5,opt,name=pres_ip,json=presIp,proto3" json:"pres_ip,omitempty"`
-	CamIp          string                 `protobuf:"bytes,6,opt,name=cam_ip,json=camIp,proto3" json:"cam_ip,omitempty"`
-	CameraIp       string                 `protobuf:"bytes,7,opt,name=camera_ip,json=cameraIp,proto3" json:"camera_ip,omitempty"`
-	PwrCtrlIp      string                 `protobuf:"bytes,8,opt,name=pwr_ctrl_ip,json=pwrCtrlIp,proto3" json:"pwr_ctrl_ip,omitempty"`
-	CampusRoomId   string                 `protobuf:"bytes,9,opt,name=campus_room_id,json=campusRoomId,proto3" json:"campus_room_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    uint32                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Human-readable name shown in the UI.
+	Name           string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	StreamProtocol uint32 `protobuf:"varint,3,opt,name=stream_protocol,json=streamProtocol,proto3" json:"stream_protocol,omitempty"`
+	CombIp         string `protobuf:"bytes,4,opt,name=comb_ip,json=combIp,proto3" json:"comb_ip,omitempty"`
+	PresIp         string `protobuf:"bytes,5,opt,name=pres_ip,json=presIp,proto3" json:"pres_ip,omitempty"`
+	CamIp          string `protobuf:"bytes,6,opt,name=cam_ip,json=camIp,proto3" json:"cam_ip,omitempty"`
+	CameraIp       string `protobuf:"bytes,7,opt,name=camera_ip,json=cameraIp,proto3" json:"camera_ip,omitempty"`
+	PwrCtrlIp      string `protobuf:"bytes,8,opt,name=pwr_ctrl_ip,json=pwrCtrlIp,proto3" json:"pwr_ctrl_ip,omitempty"`
+	CampusRoomId   string `protobuf:"bytes,9,opt,name=campus_room_id,json=campusRoomId,proto3" json:"campus_room_id,omitempty"`
+	// Must match the location format accepted by Extron recorders.
+	LocationTag   string `protobuf:"bytes,10,opt,name=location_tag,json=locationTag,proto3" json:"location_tag,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateLectureHallAdminRequest) Reset() {
@@ -14634,6 +14656,13 @@ func (x *UpdateLectureHallAdminRequest) GetPwrCtrlIp() string {
 func (x *UpdateLectureHallAdminRequest) GetCampusRoomId() string {
 	if x != nil {
 		return x.CampusRoomId
+	}
+	return ""
+}
+
+func (x *UpdateLectureHallAdminRequest) GetLocationTag() string {
+	if x != nil {
+		return x.LocationTag
 	}
 	return ""
 }
@@ -21818,7 +21847,7 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\tstream_id\x18\x02 \x01(\rR\bstreamId\":\n" +
 	"\x19AbandonLectureCutResponse\x12\x1d\n" +
 	"\n" +
-	"left_uncut\x18\x01 \x03(\tR\tleftUncut\"\xcf\x02\n" +
+	"left_uncut\x18\x01 \x03(\tR\tleftUncut\"\xf2\x02\n" +
 	"\x10LectureHallAdmin\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12'\n" +
@@ -21830,7 +21859,8 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\vpwr_ctrl_ip\x18\b \x01(\tR\tpwrCtrlIp\x12B\n" +
 	"\x0ecamera_presets\x18\t \x03(\v2\x1b.protobuf.CameraPresetAdminR\rcameraPresets\x12$\n" +
 	"\x0ecampus_room_id\x18\n" +
-	" \x01(\tR\fcampusRoomId\"\xa1\x01\n" +
+	" \x01(\tR\fcampusRoomId\x12!\n" +
+	"\flocation_tag\x18\v \x01(\tR\vlocationTag\"\xa1\x01\n" +
 	"\x11CameraPresetAdmin\x12&\n" +
 	"\x0flecture_hall_id\x18\x01 \x01(\rR\rlectureHallId\x12\x1b\n" +
 	"\tpreset_id\x18\x02 \x01(\rR\bpresetId\x12\x12\n" +
@@ -21839,7 +21869,7 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\n" +
 	"is_default\x18\x05 \x01(\bR\tisDefault\"`\n" +
 	"\x1dListLectureHallsAdminResponse\x12?\n" +
-	"\rlecture_halls\x18\x01 \x03(\v2\x1a.protobuf.LectureHallAdminR\flectureHalls\"\x88\x02\n" +
+	"\rlecture_halls\x18\x01 \x03(\v2\x1a.protobuf.LectureHallAdminR\flectureHalls\"\xab\x02\n" +
 	"\x1dCreateLectureHallAdminRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12'\n" +
 	"\x0fstream_protocol\x18\x02 \x01(\rR\x0estreamProtocol\x12\x17\n" +
@@ -21848,7 +21878,8 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\x06cam_ip\x18\x05 \x01(\tR\x05camIp\x12\x1b\n" +
 	"\tcamera_ip\x18\x06 \x01(\tR\bcameraIp\x12\x1e\n" +
 	"\vpwr_ctrl_ip\x18\a \x01(\tR\tpwrCtrlIp\x12$\n" +
-	"\x0ecampus_room_id\x18\b \x01(\tR\fcampusRoomId\"\x98\x02\n" +
+	"\x0ecampus_room_id\x18\b \x01(\tR\fcampusRoomId\x12!\n" +
+	"\flocation_tag\x18\t \x01(\tR\vlocationTag\"\xbb\x02\n" +
 	"\x1dUpdateLectureHallAdminRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12'\n" +
@@ -21858,7 +21889,9 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\x06cam_ip\x18\x06 \x01(\tR\x05camIp\x12\x1b\n" +
 	"\tcamera_ip\x18\a \x01(\tR\bcameraIp\x12\x1e\n" +
 	"\vpwr_ctrl_ip\x18\b \x01(\tR\tpwrCtrlIp\x12$\n" +
-	"\x0ecampus_room_id\x18\t \x01(\tR\fcampusRoomId\"/\n" +
+	"\x0ecampus_room_id\x18\t \x01(\tR\fcampusRoomId\x12!\n" +
+	"\flocation_tag\x18\n" +
+	" \x01(\tR\vlocationTag\"/\n" +
 	"\x1dDeleteLectureHallAdminRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\"7\n" +
 	"%RefreshLectureHallPresetsAdminRequest\x12\x0e\n" +
@@ -22563,7 +22596,7 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\x15searchStreamSubtitles\x12&.protobuf.SearchStreamSubtitlesRequest\x1a'.protobuf.SearchStreamSubtitlesResponse\"\x9f\x03\x92A\xee\x02\n" +
 	"\aStreams\x12&Search the subtitles of one recording.\x1a\xba\x02Finds the lines of the recording's subtitles matching the query, with their position in the recording. Narrower than search, which spans courses and answers with hits carrying their course; this has the stream in the path, checks only that the caller may watch it, and answers 503 while Meilisearch is unreachable.\x82\xd3\xe4\x93\x02'\x12%/streams/{stream_id}/subtitles/search\x12\x83\x03\n" +
 	"\tendStream\x12\x1a.protobuf.EndStreamRequest\x1a\x16.google.protobuf.Empty\"\xc1\x02\x92A\x86\x02\n" +
-	"\aStreams\x12\x12End a live stream.\x1a\xe6\x01Stops the live stream and, unless `discard` is set, keeps what was recorded as the lecture's recording. The stream must be the course's and live. Requires administering the course. Clients learn that it ended from StreamLiveEvent.\x82\xd3\xe4\x93\x021:\x01*\",/courses/{course_id}/streams/{stream_id}/end2\xbci\n" +
+	"\aStreams\x12\x12End a live stream.\x1a\xe6\x01Stops the live stream and, unless `discard` is set, keeps what was recorded as the lecture's recording. The stream must be the course's and live. Requires administering the course. Clients learn that it ended from StreamLiveEvent.\x82\xd3\xe4\x93\x021:\x01*\",/courses/{course_id}/streams/{stream_id}/end2\xdci\n" +
 	"\fAdminService\x12\xff\x01\n" +
 	"\vlistRunners\x12\x16.google.protobuf.Empty\x1a\x1d.protobuf.ListRunnersResponse\"\xb8\x01\x92A\x9e\x01\n" +
 	"\aRunners\x12\x1dList the transcoding runners.\x1atRetrieves every registered runner with its current liveness and workload. Requires the server.administer permission.\x82\xd3\xe4\x93\x02\x10\x12\x0e/admin/runners\x12\x97\x02\n" +
@@ -22650,9 +22683,9 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\x15listLectureHallsAdmin\x12\x16.google.protobuf.Empty\x1a'.protobuf.ListLectureHallsAdminResponse\"\xbe\x01\x92A\x9e\x01\n" +
 	"\rLecture Halls\x12+List every lecture hall for administration.\x1a`Retrieves every lecture hall with its stream sources. Requires the server.administer permission.\x82\xd3\xe4\x93\x02\x16\x12\x14/admin/lecture-halls\x12\x93\x02\n" +
 	"\x16createLectureHallAdmin\x12'.protobuf.CreateLectureHallAdminRequest\x1a\x1a.protobuf.LectureHallAdmin\"\xb3\x01\x92A\x90\x01\n" +
-	"\rLecture Halls\x12\x16Create a lecture hall.\x1agCreates a lecture hall the scheduler can assign lectures to. Requires the server.administer permission.\x82\xd3\xe4\x93\x02\x19:\x01*\"\x14/admin/lecture-halls\x12\x9f\x02\n" +
-	"\x16updateLectureHallAdmin\x12'.protobuf.UpdateLectureHallAdminRequest\x1a\x1a.protobuf.LectureHallAdmin\"\xbf\x01\x92A\x97\x01\n" +
-	"\rLecture Halls\x12\x16Update a lecture hall.\x1anReplaces a lecture hall's name, stream protocol and stream sources. Requires the server.administer permission.\x82\xd3\xe4\x93\x02\x1e:\x01*2\x19/admin/lecture-halls/{id}\x12\xa4\x02\n" +
+	"\rLecture Halls\x12\x16Create a lecture hall.\x1agCreates a lecture hall the scheduler can assign lectures to. Requires the server.administer permission.\x82\xd3\xe4\x93\x02\x19:\x01*\"\x14/admin/lecture-halls\x12\xbf\x02\n" +
+	"\x16updateLectureHallAdmin\x12'.protobuf.UpdateLectureHallAdminRequest\x1a\x1a.protobuf.LectureHallAdmin\"\xdf\x01\x92A\xb7\x01\n" +
+	"\rLecture Halls\x12\x16Update a lecture hall.\x1a\x8d\x01Replaces a lecture hall's display name, recorder location tag, stream protocol and stream sources. Requires the server.administer permission.\x82\xd3\xe4\x93\x02\x1e:\x01*2\x19/admin/lecture-halls/{id}\x12\xa4\x02\n" +
 	"\x16deleteLectureHallAdmin\x12'.protobuf.DeleteLectureHallAdminRequest\x1a\x16.google.protobuf.Empty\"\xc8\x01\x92A\xa3\x01\n" +
 	"\rLecture Halls\x12\x16Delete a lecture hall.\x1azDeletes a lecture hall; its streams keep playing but lose the hall association. Requires the server.administer permission.\x82\xd3\xe4\x93\x02\x1b*\x19/admin/lecture-halls/{id}\x12\xe7\x02\n" +
 	"\x1erefreshLectureHallPresetsAdmin\x12/.protobuf.RefreshLectureHallPresetsAdminRequest\x1a\x1a.protobuf.LectureHallAdmin\"\xf7\x01\x92A\xc2\x01\n" +

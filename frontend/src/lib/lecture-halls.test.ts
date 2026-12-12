@@ -28,7 +28,8 @@ function respondWith(body: unknown, status = 200): void {
 }
 
 const input: LectureHallInput = {
-  name: "FMI_HS1",
+  name: "FMI HS1",
+  locationTag: "TUM.5602.EG.001",
   streamProtocol: StreamProtocol.RTSP,
   combIp: "",
   presIp: "",
@@ -54,7 +55,8 @@ describe("fetchLectureHalls", () => {
       lectureHalls: [
         {
           id: 1,
-          name: "FMI_HS1",
+          name: "FMI HS1",
+          locationTag: "TUM.5602.EG.001",
           streamProtocol: 1,
           camIp: "rtsp://0.0.0.0/cam",
         },
@@ -64,7 +66,8 @@ describe("fetchLectureHalls", () => {
     const [hall] = await fetchLectureHalls();
 
     expect(hall.id).toBe(1);
-    expect(hall.name).toBe("FMI_HS1");
+    expect(hall.name).toBe("FMI HS1");
+    expect(hall.locationTag).toBe("TUM.5602.EG.001");
     expect(hall.streamProtocol).toBe(StreamProtocol.RTSP);
     expect(hall.camIp).toBe("rtsp://0.0.0.0/cam");
   });
@@ -88,7 +91,7 @@ describe("fetchLectureHalls", () => {
 
 describe("createLectureHall", () => {
   it("posts the given fields and returns the created hall", async () => {
-    respondWith({ id: 5, name: "FMI_HS1", streamProtocol: 1, camIp: "rtsp://0.0.0.0/cam" });
+    respondWith({ id: 5, name: "FMI HS1", locationTag: "TUM.5602.EG.001", streamProtocol: 1, camIp: "rtsp://0.0.0.0/cam" });
 
     const created = await createLectureHall(input);
 
@@ -97,15 +100,15 @@ describe("createLectureHall", () => {
     const [url, init] = call as [string, RequestInit];
     expect(url).toBe("/api/v2/admin/lecture-halls");
     expect(init.method).toBe("POST");
-    expect(JSON.parse(init.body as string)).toMatchObject({ name: "FMI_HS1" });
+    expect(JSON.parse(init.body as string)).toMatchObject({ name: "FMI HS1", locationTag: "TUM.5602.EG.001" });
   });
 });
 
 describe("updateLectureHall", () => {
   it("patches the hall by id", async () => {
-    respondWith({ id: 3, name: "New Name", streamProtocol: 2 });
+    respondWith({ id: 3, name: "New Name", locationTag: "New-Tag", streamProtocol: 2 });
 
-    const updated = await updateLectureHall(3, { ...input, name: "New Name" });
+    const updated = await updateLectureHall(3, { ...input, name: "New Name", locationTag: "New-Tag" });
 
     expect(updated.name).toBe("New Name");
     const call = fetchMock.mock.calls.find(([url]) => !String(url).endsWith("/auth/token"));

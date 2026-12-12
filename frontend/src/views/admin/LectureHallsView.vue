@@ -49,6 +49,7 @@ interface Row {
 function toForm(hall: LectureHall): LectureHallInput {
   return {
     name: hall.name,
+    locationTag: hall.locationTag,
     streamProtocol: hall.streamProtocol,
     combIp: hall.combIp,
     presIp: hall.presIp,
@@ -85,6 +86,7 @@ function changed(row: Row): boolean {
   const h = row.hall;
   return (
     f.name !== h.name ||
+    f.locationTag !== h.locationTag ||
     f.streamProtocol !== h.streamProtocol ||
     f.combIp !== h.combIp ||
     f.presIp !== h.presIp ||
@@ -138,6 +140,7 @@ async function save(row: Row): Promise<void> {
     const updated = await updateLectureHall(row.hall.id, {
       ...row.form,
       name: row.form.name.trim(),
+      locationTag: row.form.locationTag.trim(),
       combIp: row.form.combIp.trim(),
       presIp: row.form.presIp.trim(),
       camIp: row.form.camIp.trim(),
@@ -283,8 +286,21 @@ async function snapshotPreset(row: Row, preset: CameraPreset): Promise<void> {
 
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="flex flex-col gap-1 text-sm">
-            <label :for="`lh-${row.hall.id}-name`" class="text-2">Name</label>
+            <label :for="`lh-${row.hall.id}-name`" class="text-2">Display name</label>
             <input :id="`lh-${row.hall.id}-name`" v-model="row.form.name" type="text" required class="tum-live-input" />
+          </div>
+          <div class="flex flex-col gap-1 text-sm">
+            <label :for="`lh-${row.hall.id}-location-tag`" class="text-2">Recorder location tag</label>
+            <input
+              :id="`lh-${row.hall.id}-location-tag`"
+              v-model="row.form.locationTag"
+              type="text"
+              required
+              pattern="[A-Za-z](?:[A-Za-z0-9._ \-]*[A-Za-z0-9._ ])?"
+              title="Start with a letter; use only letters, numbers, spaces, periods, underscores or hyphens; do not end with a hyphen."
+              class="tum-live-input"
+            />
+            <p class="text-5 text-xs">Used as the iCal location sent to the recorder.</p>
           </div>
           <div class="flex flex-col gap-1 text-sm">
             <span class="text-2">Stream protocol</span>

@@ -39,11 +39,16 @@ func (a *API) ListLectureHallsAdmin(ctx context.Context, req *emptypb.Empty) (*p
 func (a *API) CreateLectureHallAdmin(ctx context.Context, req *protobuf.CreateLectureHallAdminRequest) (*protobuf.LectureHallAdmin, error) {
 	name := strings.TrimSpace(req.GetName())
 	if name == "" {
-		return nil, e.WithStatus(http.StatusBadRequest, errors.New("name can not be empty"))
+		return nil, e.WithStatus(http.StatusBadRequest, errors.New("display name cannot be empty"))
+	}
+	locationTag := strings.TrimSpace(req.GetLocationTag())
+	if err := model.ValidateLectureHallLocationTag(locationTag); err != nil {
+		return nil, e.WithStatus(http.StatusBadRequest, err)
 	}
 
 	lectureHall := model.LectureHall{
 		Name:           name,
+		LocationTag:    locationTag,
 		StreamProtocol: model.StreamProtocol(req.GetStreamProtocol()),
 		CombIP:         strings.TrimSpace(req.GetCombIp()),
 		PresIP:         strings.TrimSpace(req.GetPresIp()),
@@ -64,11 +69,16 @@ func (a *API) CreateLectureHallAdmin(ctx context.Context, req *protobuf.CreateLe
 	return lectureHallAdminMessage(lectureHall), nil
 }
 
-// UpdateLectureHallAdmin replaces a lecture hall's name, stream protocol and sources.
+// UpdateLectureHallAdmin replaces a lecture hall's display name, location tag,
+// stream protocol and sources.
 func (a *API) UpdateLectureHallAdmin(ctx context.Context, req *protobuf.UpdateLectureHallAdminRequest) (*protobuf.LectureHallAdmin, error) {
 	name := strings.TrimSpace(req.GetName())
 	if name == "" {
-		return nil, e.WithStatus(http.StatusBadRequest, errors.New("name can not be empty"))
+		return nil, e.WithStatus(http.StatusBadRequest, errors.New("display name cannot be empty"))
+	}
+	locationTag := strings.TrimSpace(req.GetLocationTag())
+	if err := model.ValidateLectureHallLocationTag(locationTag); err != nil {
+		return nil, e.WithStatus(http.StatusBadRequest, err)
 	}
 
 	lectureHall, err := a.dao.LectureHallsDao.GetLectureHallByID(uint(req.GetId()))
@@ -77,6 +87,7 @@ func (a *API) UpdateLectureHallAdmin(ctx context.Context, req *protobuf.UpdateLe
 	}
 
 	lectureHall.Name = name
+	lectureHall.LocationTag = locationTag
 	lectureHall.StreamProtocol = model.StreamProtocol(req.GetStreamProtocol())
 	lectureHall.CombIP = strings.TrimSpace(req.GetCombIp())
 	lectureHall.PresIP = strings.TrimSpace(req.GetPresIp())
@@ -237,6 +248,7 @@ func lectureHallAdminMessage(lh model.LectureHall) *protobuf.LectureHallAdmin {
 		PwrCtrlIp:      lh.PwrCtrlIp,
 		CameraPresets:  presets,
 		CampusRoomId:   lh.CampusRoomID,
+		LocationTag:    lh.LocationTag,
 	}
 }
 
