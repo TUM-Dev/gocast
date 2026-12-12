@@ -67,3 +67,17 @@ func TestBeforeSaveLectureHall(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateLectureHallLocationTag(t *testing.T) {
+	for _, tag := range []string{"A", "TUM.5602.EG.001", "FMI HS1", "room_00-13.009"} {
+		t.Run("valid "+tag, func(t *testing.T) {
+			assert.NoError(t, ValidateLectureHallLocationTag(tag))
+		})
+	}
+
+	for _, tag := range []string{"", "  ", "1TUM.5602", "-TUM", "TUM-", "TUM/5602", "München"} {
+		t.Run("invalid "+tag, func(t *testing.T) {
+			assert.Error(t, ValidateLectureHallLocationTag(tag))
+		})
+	}
+}

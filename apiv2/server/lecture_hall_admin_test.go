@@ -54,12 +54,12 @@ func TestCreateLectureHallAdmin(t *testing.T) {
 			LectureHallsDao: lhMock}, log: slog.Default()}
 
 		resp, err := api.CreateLectureHallAdmin(context.Background(), &protobuf.CreateLectureHallAdminRequest{
-			Name: "  FMI_HS1  ", StreamProtocol: 1, CamIp: " rtsp://0.0.0.0/cam ",
+			Name: "  FMI HS1  ", LocationTag: " TUM.5602.EG.001 ", StreamProtocol: 1, CamIp: " rtsp://0.0.0.0/cam ",
 		})
 		if err != nil {
 			t.Fatalf("CreateLectureHallAdmin: %v", err)
 		}
-		if resp.Id != 9 || resp.Name != "FMI_HS1" {
+		if resp.Id != 9 || resp.Name != "FMI HS1" || resp.LocationTag != "TUM.5602.EG.001" {
 			t.Errorf("got %+v", resp)
 		}
 		// The caller's stray whitespace should not survive into the stored address.
@@ -84,6 +84,23 @@ func TestCreateLectureHallAdmin(t *testing.T) {
 			t.Fatal("a blank name was accepted")
 		}
 	})
+
+	t.Run("rejects a recorder-unsafe location tag", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		lhMock := mock_dao.NewMockLectureHallsDao(ctrl)
+		lhMock.EXPECT().CreateLectureHall(gomock.Any()).Times(0)
+
+		api := &API{dao: dao.DaoWrapper{
+			AuditDao:        auditSink(t),
+			LectureHallsDao: lhMock}, log: slog.Default()}
+
+		_, err := api.CreateLectureHallAdmin(context.Background(), &protobuf.CreateLectureHallAdminRequest{
+			Name: "FMI HS1", LocationTag: "1TUM.5602",
+		})
+		if status.Code(err) != codes.InvalidArgument {
+			t.Fatalf("err = %v, want InvalidArgument", err)
+		}
+	})
 }
 
 func TestUpdateLectureHallAdmin(t *testing.T) {
@@ -99,12 +116,12 @@ func TestUpdateLectureHallAdmin(t *testing.T) {
 			LectureHallsDao: lhMock}, log: slog.Default()}
 
 		resp, err := api.UpdateLectureHallAdmin(context.Background(), &protobuf.UpdateLectureHallAdminRequest{
-			Id: 3, Name: "New Name", StreamProtocol: 2,
+			Id: 3, Name: "New Display Name", LocationTag: "TUM.5602.EG.002", StreamProtocol: 2,
 		})
 		if err != nil {
 			t.Fatalf("UpdateLectureHallAdmin: %v", err)
 		}
-		if resp.Name != "New Name" || resp.StreamProtocol != 2 {
+		if resp.Name != "New Display Name" || resp.LocationTag != "TUM.5602.EG.002" || resp.StreamProtocol != 2 {
 			t.Errorf("got %+v", resp)
 		}
 	})
@@ -125,7 +142,7 @@ func TestUpdateLectureHallAdmin(t *testing.T) {
 			LectureHallsDao: lhMock}, log: slog.Default()}
 
 		resp, err := api.UpdateLectureHallAdmin(context.Background(), &protobuf.UpdateLectureHallAdminRequest{
-			Id: 3, Name: "FMI_HS1", CampusRoomId: " 12325 ",
+			Id: 3, Name: "FMI HS1", LocationTag: "FMI_HS1", CampusRoomId: " 12325 ",
 		})
 		if err != nil {
 			t.Fatalf("UpdateLectureHallAdmin: %v", err)
@@ -150,7 +167,7 @@ func TestUpdateLectureHallAdmin(t *testing.T) {
 			LectureHallsDao: lhMock}, log: slog.Default()}
 
 		_, err := api.UpdateLectureHallAdmin(context.Background(), &protobuf.UpdateLectureHallAdminRequest{
-			Id: 3, Name: "FMI_HS1", CampusRoomId: "16238",
+			Id: 3, Name: "FMI HS1", LocationTag: "FMI_HS1", CampusRoomId: "16238",
 		})
 		if status.Code(err) != codes.InvalidArgument {
 			t.Fatalf("err = %v, want InvalidArgument", err)
@@ -168,7 +185,7 @@ func TestUpdateLectureHallAdmin(t *testing.T) {
 			LectureHallsDao: lhMock}, log: slog.Default()}
 
 		_, err := api.UpdateLectureHallAdmin(context.Background(), &protobuf.UpdateLectureHallAdminRequest{
-			Id: 99, Name: "New Name",
+			Id: 99, Name: "New Name", LocationTag: "New-Tag",
 		})
 		if err == nil {
 			t.Fatal("a missing hall was not reported as an error")
@@ -186,10 +203,28 @@ func TestUpdateLectureHallAdmin(t *testing.T) {
 			LectureHallsDao: lhMock}, log: slog.Default()}
 
 		_, err := api.UpdateLectureHallAdmin(context.Background(), &protobuf.UpdateLectureHallAdminRequest{
-			Id: 3, Name: "   ",
+			Id: 3, Name: "   ", LocationTag: "FMI_HS1",
 		})
 		if err == nil {
 			t.Fatal("a blank name was accepted")
+		}
+	})
+
+	t.Run("rejects a recorder-unsafe location tag", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		lhMock := mock_dao.NewMockLectureHallsDao(ctrl)
+		lhMock.EXPECT().GetLectureHallByID(gomock.Any()).Times(0)
+		lhMock.EXPECT().SaveLectureHall(gomock.Any()).Times(0)
+
+		api := &API{dao: dao.DaoWrapper{
+			AuditDao:        auditSink(t),
+			LectureHallsDao: lhMock}, log: slog.Default()}
+
+		_, err := api.UpdateLectureHallAdmin(context.Background(), &protobuf.UpdateLectureHallAdminRequest{
+			Id: 3, Name: "FMI HS1", LocationTag: "FMI-HS1-",
+		})
+		if status.Code(err) != codes.InvalidArgument {
+			t.Fatalf("err = %v, want InvalidArgument", err)
 		}
 	})
 }

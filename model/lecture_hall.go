@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"fmt"
 	"net/netip"
 	"net/url"
@@ -8,10 +9,13 @@ import (
 	"gorm.io/gorm"
 )
 
+var errInvalidLectureHallLocationTag = errors.New("location tag must start with a letter, contain only letters, numbers, spaces, periods, underscores or hyphens, and not end with a hyphen")
+
 type LectureHall struct {
 	gorm.Model
 
-	Name           string         `gorm:"not null"`            // as in smp (e.g. room_00_13_009A)
+	Name           string         `gorm:"not null"`            // Human-readable name shown in the UI.
+	LocationTag    string         `gorm:"not null;default:''"` // Recorder-safe location included in the iCal feed.
 	FullName       string         `gorm:"not null"`            // e.g. '5613.EG.009A (00.13.009A, Seminarraum), Boltzmannstr. 3(5613), 85748 Garching b. München'
 	StreamProtocol StreamProtocol `gorm:"not null; default:1"` // 1 = rtsp, 2 = srt
 	CombIP         string
@@ -30,6 +34,27 @@ type LectureHall struct {
 	// Legacy is true if a stream is handled by a worker, false if handled by a runner.
 	// todo: remove with worker code
 	Legacy bool `gorm:"not null; default:true"`
+}
+
+// ValidateLectureHallLocationTag checks the location format accepted by Extron recorders.
+func ValidateLectureHallLocationTag(tag string) error {
+	if len(tag) == 0 || !isASCIIAlpha(tag[0]) {
+		return errInvalidLectureHallLocationTag
+	}
+	for i := 1; i < len(tag); i++ {
+		char := tag[i]
+		if !isASCIIAlpha(char) && (char < '0' || char > '9') && char != ' ' && char != '.' && char != '_' && char != '-' {
+			return errInvalidLectureHallLocationTag
+		}
+	}
+	if tag[len(tag)-1] == '-' {
+		return errInvalidLectureHallLocationTag
+	}
+	return nil
+}
+
+func isASCIIAlpha(char byte) bool {
+	return char >= 'A' && char <= 'Z' || char >= 'a' && char <= 'z'
 }
 
 type StreamProtocol uint

@@ -1567,7 +1567,7 @@ service AdminService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       tags: "Lecture Halls"
       summary: "Update a lecture hall."
-      description: "Replaces a lecture hall's name, stream protocol and stream sources. Requires the server.administer permission."
+      description: "Replaces a lecture hall's display name, recorder location tag, stream protocol and stream sources. Requires the server.administer permission."
     };
   }
 
@@ -3480,7 +3480,7 @@ message AbandonLectureCutResponse {
 // viewers.
 message LectureHallAdmin {
   uint32 id = 1;
-  // As the hall is named in SMP, e.g. room_00_13_009A -- not a free-form label.
+  // Human-readable name shown in the UI.
   string name = 2;
   // 1 = rtsp, 2 = srt; mirrors model.StreamProtocol.
   uint32 stream_protocol = 3;
@@ -3498,6 +3498,8 @@ message LectureHallAdmin {
   // The room's ID in the campus management system, empty for none. The course import
   // only searches halls that have one.
   string campus_room_id = 10;
+  // Recorder-safe location included in the lecture-hall iCal feed.
+  string location_tag = 11;
 }
 
 // CameraPresetAdmin is a camera preset as an administrator manages it: named
@@ -3520,6 +3522,7 @@ message ListLectureHallsAdminResponse {
 }
 
 message CreateLectureHallAdminRequest {
+  // Human-readable name shown in the UI.
   string name = 1;
   uint32 stream_protocol = 2;
   string comb_ip = 3;
@@ -3528,10 +3531,13 @@ message CreateLectureHallAdminRequest {
   string camera_ip = 6;
   string pwr_ctrl_ip = 7;
   string campus_room_id = 8;
+  // Must match the location format accepted by Extron recorders.
+  string location_tag = 9;
 }
 
 message UpdateLectureHallAdminRequest {
   uint32 id = 1;
+  // Human-readable name shown in the UI.
   string name = 2;
   uint32 stream_protocol = 3;
   string comb_ip = 4;
@@ -3540,6 +3546,8 @@ message UpdateLectureHallAdminRequest {
   string camera_ip = 7;
   string pwr_ctrl_ip = 8;
   string campus_room_id = 9;
+  // Must match the location format accepted by Extron recorders.
+  string location_tag = 10;
 }
 
 message DeleteLectureHallAdminRequest {

@@ -99,7 +99,7 @@ func (d lectureHallsDao) GetStreamsForLectureHallIcal(userId uint, lectureHalls 
 		Joins("JOIN courses ON courses.id = streams.course_id").
 		Joins("LEFT JOIN course_admins ON courses.id = course_admins.course_id").
 		Select("streams.id as stream_id, streams.created_at as created, "+
-			"lecture_halls.name as lecture_hall_name, "+
+			"lecture_halls.location_tag as lecture_hall_location_tag, "+
 			"streams.start, streams.end, courses.name as course_name").
 		Where("(streams.start BETWEEN DATE_SUB(NOW(), INTERVAL 1 MONTH) and DATE_ADD(NOW(), INTERVAL 3 MONTH)) "+
 			"AND (courses.user_id = ? OR 0 = ? OR course_admins.user_id = ?) AND courses.deleted_at IS NULL "+
@@ -188,12 +188,12 @@ func (d lectureHallsDao) GetSchedule(userID uint, from, to time.Time, lectureHal
 }
 
 type CalendarResult struct {
-	StreamID        uint
-	Created         time.Time
-	Start           time.Time
-	End             time.Time
-	CourseName      string
-	LectureHallName string
+	StreamID               uint
+	Created                time.Time
+	Start                  time.Time
+	End                    time.Time
+	CourseName             string
+	LectureHallLocationTag string
 }
 
 func (r CalendarResult) IsoStart() string {
