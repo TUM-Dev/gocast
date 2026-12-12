@@ -99,6 +99,7 @@ function changed(row: Row): boolean {
 
 function resetRow(row: Row): void {
   row.form = toForm(row.hall);
+  row.saved = false;
   row.error = "";
 }
 
@@ -257,6 +258,7 @@ async function snapshotPreset(row: Row, preset: CameraPreset): Promise<void> {
         v-for="row in filteredRows"
         :key="row.hall.id"
         class="flex flex-col gap-4 rounded-lg border p-4 dark:border-gray-800"
+        @input="row.saved = false"
         @submit.prevent="save(row)"
       >
         <div class="flex flex-wrap items-center gap-2">

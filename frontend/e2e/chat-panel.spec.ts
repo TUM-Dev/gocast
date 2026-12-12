@@ -73,7 +73,8 @@ test.describe("the chat panel", () => {
     const other = await browser.newPage();
     await login(other, users.studi2, path);
     await expect(other.getByTestId("viewers")).toHaveText(/^\d+ viewers?$/);
-    await expect(viewers).toHaveText(`${before + 1} viewers`);
+    const afterJoin = before + 1;
+    await expect(viewers).toHaveText(`${afterJoin} ${afterJoin === 1 ? "viewer" : "viewers"}`);
 
     await other.close();
     await expect(viewers).toHaveText(`${before} ${before === 1 ? "viewer" : "viewers"}`);

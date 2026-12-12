@@ -1,7 +1,27 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequest } from "@playwright/test";
 
 import { REFUSED, apiAs, bearerToken, login } from "./helpers";
 import { users } from "./seed";
+
+async function removeNamedHalls(playwright: { request: APIRequest }, name: string): Promise<void> {
+  const context = await apiAs(playwright, users.admin);
+  const token = await bearerToken(context);
+  if (!token) throw new Error("Could not authenticate lecture-hall test cleanup");
+
+  const headers = { Authorization: `Bearer ${token}` };
+  const response = await context.get("/api/v2/admin/lecture-halls", { headers });
+  expect(response.status()).toBe(200);
+  const body = (await response.json()) as {
+    lectureHalls?: Array<{ id: number; name: string }>;
+  };
+
+  for (const hall of body.lectureHalls ?? []) {
+    if (hall.name === name) {
+      const deleted = await context.delete(`/api/v2/admin/lecture-halls/${hall.id}`, { headers });
+      expect(deleted.status()).toBe(200);
+    }
+  }
+}
 
 /**
  * The lecture halls admin page renders the fixture, and the endpoints behind it
@@ -156,7 +176,10 @@ test.describe("managing a lecture hall end to end", () => {
 
   test("a hall created, edited and deleted behaves at every step", async ({
     page,
+    playwright,
   }) => {
+    await removeNamedHalls(playwright, "E2E_HS1");
+
     // Create, on its own page just as the legacy admin page had.
     await login(page, users.admin, "/admin/lecture-halls");
     await page.getByRole("link", { name: "+ New Lecture Hall" }).click();
@@ -260,7 +283,9 @@ test.describe("camera preset management", () => {
    */
   test("refreshing presets, marking a default and taking a snapshot", async ({
     page,
+    playwright,
   }) => {
+    await removeNamedHalls(playwright, "E2E_HS_CAM");
     await login(page, users.admin, "/admin/lecture-halls");
     await page.getByRole("link", { name: "+ New Lecture Hall" }).click();
     await page
@@ -350,7 +375,9 @@ test.describe("camera preset management", () => {
 
   test("a failed refresh reports the error rather than silently doing nothing", async ({
     page,
+    playwright,
   }) => {
+    await removeNamedHalls(playwright, "E2E_HS_CAM_FAIL");
     await login(page, users.admin, "/admin/lecture-halls");
     await page.getByRole("link", { name: "+ New Lecture Hall" }).click();
     await page
