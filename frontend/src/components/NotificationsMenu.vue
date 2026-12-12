@@ -74,7 +74,7 @@ function toggle(): void {
             >
               <p v-if="notification.title" class="mb-2 font-semibold">{{ notification.title }}</p>
               <!-- eslint-disable-next-line vue/no-v-html -->
-              <!-- Bodies are sanitised server-side before they are stored (see api/notifications.go). -->
+              <!-- Notification.AfterFind converts the Markdown body to sanitised HTML (model/notification.go). -->
               <div class="notificationBody" v-html="notification.body"></div>
             </div>
           </div>
