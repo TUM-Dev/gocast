@@ -1,8 +1,7 @@
 /**
  * What the statistics pages show: quick counters plus the series behind each chart.
  * The RPCs answer with plain series and StatsPanel builds the Chart.js configs, so
- * the wire format does not carry a charting library's own shapes (the old pages were
- * handed ready-made configs by api/statistics.go's chartJs struct).
+ * chart-specific configuration stays in the frontend rather than the wire format.
  */
 
 import type { ServerStatsSeries } from "@/gen/server/apiv2_pb";
@@ -75,8 +74,7 @@ export interface StatsChart {
 }
 
 /**
- * The colors v1's chartJs datasets used. A dataset there started from
- * newChartJsDataset's blue and some charts then overrode it.
+ * The colors used by the statistics charts.
  */
 export const chartColors = {
   blue: "#427dbd",
@@ -84,7 +82,7 @@ export const chartColors = {
   vod: "#2a7dd1",
 } as const;
 
-/** The server and course pages' counters, in the order the old pages listed them. */
+/** The server and course pages' counters. */
 export function usageCounters(stats: UsageStats): StatsCounter[] {
   return [
     { label: "Enrolled Students", value: stats.numStudents },
@@ -94,7 +92,7 @@ export function usageCounters(stats: UsageStats): StatsCounter[] {
   ];
 }
 
-/** The server and course pages' five charts, in the order the old pages drew them. */
+/** The server and course pages' five charts. */
 export function usageCharts(stats: UsageStats): StatsChart[] {
   const { blue, live, vod } = chartColors;
   return [
