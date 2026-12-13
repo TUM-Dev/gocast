@@ -15,6 +15,7 @@ import {
   fetchSchedule,
   fetchScheduleLectureHalls,
   filterScheduleLectures,
+  organizationLabel,
   scheduleOrganizationColor,
   updateLecture,
   type ScheduleLectureHall,
@@ -82,7 +83,7 @@ watch([showAll, shown, shownOrganization], () => calendar?.refetchEvents());
 
 async function events(info: EventSourceFuncArg) {
   const lectures = await fetchSchedule(info.start, info.end, "all");
-  const foundOrganizations = new Set(lectures.map((lecture) => lecture.organization.trim() || "Unassigned"));
+  const foundOrganizations = new Set(lectures.map((lecture) => organizationLabel(lecture.organization)));
   if (shownOrganization.value) foundOrganizations.add(shownOrganization.value);
   organizations.value = [...foundOrganizations].sort((a, b) => a.localeCompare(b));
   loadError.value = "";
@@ -96,6 +97,12 @@ async function events(info: EventSourceFuncArg) {
       title: lecture.courseName,
       start: lecture.start,
       end: lecture.end,
+      backgroundColor: scheduleOrganizationColor(lecture.organization),
+      // Dark for both kinds so the solid border stays visible on the white grid;
+      // only the style (see .schedule-self-stream) tells them apart.
+      borderColor: "#111827",
+      textColor: "#ffffff",
+      classNames: lecture.lectureHallId === SELF_STREAMED ? ["schedule-self-stream"] : [],
       extendedProps: { lecture },
     }));
 }
@@ -168,13 +175,8 @@ onMounted(async () => {
     // HTML: course and hall names are user input.
     eventDidMount: ({ el, event }) => {
       const lecture = event.extendedProps.lecture as ScheduledLecture;
-      const organization = lecture.organization.trim() || "Unassigned";
       const streamType = lecture.lectureHallId === SELF_STREAMED ? "Self-stream" : "Lecture hall";
-      el.style.backgroundColor = scheduleOrganizationColor(lecture.organization);
-      el.style.color = "#ffffff";
-      el.style.borderColor = lecture.lectureHallId === SELF_STREAMED ? "#111827" : "#ffffff";
-      el.style.borderStyle = lecture.lectureHallId === SELF_STREAMED ? "dashed" : "solid";
-      el.title = `${lecture.courseName} · ${organization} · ${streamType}`;
+      el.title = `${lecture.courseName} · ${organizationLabel(lecture.organization)} · ${streamType}`;
       const time = el.querySelector(".fc-event-time");
       if (time) time.append(` · ${lecture.lectureHallName || "Self-stream"}`);
     },
@@ -354,6 +356,10 @@ onUnmounted(() => {
 .schedule-calendar .fc-v-event {
   background-color: #3070b3;
   cursor: pointer;
+}
+
+.schedule-calendar .schedule-self-stream {
+  border-style: dashed;
 }
 
 .schedule-calendar .fc-timegrid-event {

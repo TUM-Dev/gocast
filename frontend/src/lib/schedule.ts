@@ -30,6 +30,11 @@ export interface ScheduleLectureHall {
 /** Stands for lectures in no hall in a hall filter, as on the server. */
 export const SELF_STREAMED = 0;
 
+/** The label a lecture's organization is filtered and shown under, courses without one included. */
+export function organizationLabel(organization: string): string {
+  return organization.trim() || "Unassigned";
+}
+
 /** Applies the hall and organization filters without requiring a preset list of organizations. */
 export function filterScheduleLectures(
   lectures: readonly ScheduledLecture[],
@@ -39,7 +44,7 @@ export function filterScheduleLectures(
   return lectures.filter(
     (lecture) =>
       (halls === "all" || halls.includes(lecture.lectureHallId)) &&
-      (!organization || (lecture.organization.trim() || "Unassigned") === organization),
+      (!organization || organizationLabel(lecture.organization) === organization),
   );
 }
 
