@@ -14,8 +14,6 @@ import {
   SELF_STREAMED,
   fetchSchedule,
   fetchScheduleLectureHalls,
-  filterScheduleLectures,
-  organizationLabel,
   updateLecture,
   type ScheduleLectureHall,
   type ScheduledLecture,
@@ -37,8 +35,6 @@ const halls = ref<ScheduleLectureHall[]>([]);
 const shown = ref<Set<number>>(new Set([SELF_STREAMED]));
 const showAll = ref(true);
 const filterOpen = ref(false);
-const shownOrganization = ref("");
-const organizations = ref<string[]>([]);
 
 const loadError = ref("");
 
@@ -78,27 +74,19 @@ function toggleAll(on: boolean): void {
 
 const isShown = (id: number) => showAll.value || shown.value.has(id);
 
-watch([showAll, shown, shownOrganization], () => calendar?.refetchEvents());
+watch([showAll, shown], () => calendar?.refetchEvents());
 
 async function events(info: EventSourceFuncArg) {
-  const lectures = await fetchSchedule(info.start, info.end, "all");
-  const foundOrganizations = new Set(lectures.map((lecture) => organizationLabel(lecture.organization)));
-  if (shownOrganization.value) foundOrganizations.add(shownOrganization.value);
-  organizations.value = [...foundOrganizations].sort((a, b) => a.localeCompare(b));
+  const lectures = await fetchSchedule(info.start, info.end, showAll.value ? "all" : [...shown.value]);
   loadError.value = "";
-  return filterScheduleLectures(
-    lectures,
-    showAll.value ? "all" : [...shown.value],
-    shownOrganization.value,
-  )
-    .map((lecture) => ({
-      id: String(lecture.streamId),
-      title: lecture.courseName,
-      start: lecture.start,
-      end: lecture.end,
-      classNames: lecture.lectureHallId === SELF_STREAMED ? ["schedule-self-stream"] : [],
-      extendedProps: { lecture },
-    }));
+  return lectures.map((lecture) => ({
+    id: String(lecture.streamId),
+    title: lecture.courseName,
+    start: lecture.start,
+    end: lecture.end,
+    classNames: lecture.lectureHallId === SELF_STREAMED ? ["schedule-self-stream"] : [],
+    extendedProps: { lecture },
+  }));
 }
 
 function open(arg: EventClickArg): void {
@@ -172,8 +160,9 @@ onMounted(async () => {
     // HTML: course and hall names are user input.
     eventDidMount: ({ el, event }) => {
       const lecture = event.extendedProps.lecture as ScheduledLecture;
-      const streamType = lecture.lectureHallId === SELF_STREAMED ? "Self-stream" : "Lecture hall";
-      el.title = `${lecture.courseName} · ${organizationLabel(lecture.organization)} · ${streamType}`;
+      el.title = lecture.lectureHallName
+        ? `${lecture.courseName} · ${lecture.lectureHallName}`
+        : lecture.courseName;
       if (lecture.liveNow) {
         el.title += " · Live";
         const dot = document.createElement("span");
@@ -181,7 +170,7 @@ onMounted(async () => {
         el.append(dot);
       }
       const time = el.querySelector(".fc-event-time");
-      if (time) time.append(` · ${lecture.lectureHallName || "Self-stream"}`);
+      if (time && lecture.lectureHallName) time.append(` · ${lecture.lectureHallName}`);
     },
     eventClick: open,
   };
@@ -204,44 +193,35 @@ onUnmounted(() => {
     <section class="mx-auto flex max-w-6xl flex-col gap-4">
       <header class="flex flex-wrap items-center justify-between gap-2">
         <h1 class="text-1 text-2xl font-bold">Schedule</h1>
-        <div class="flex flex-wrap items-center gap-3">
-          <label for="schedule-organization" class="text-3 text-sm">Organization</label>
-          <select id="schedule-organization" v-model="shownOrganization" class="tum-live-input text-sm">
-            <option value="">All organizations</option>
-            <option v-for="organization in organizations" :key="organization" :value="organization">
-              {{ organization }}
-            </option>
-          </select>
-          <div class="relative">
-            <button
-              type="button"
-              class="tum-live-button-secondary tum-live-button px-3 py-1 text-sm"
-              :aria-expanded="filterOpen"
-              aria-controls="schedule-halls"
-              @click="filterOpen = !filterOpen"
-            >
-              Lecture halls
-            </button>
-            <fieldset
-              v-show="filterOpen"
-              id="schedule-halls"
-              class="text-3 absolute right-0 z-20 mt-2 max-h-96 w-64 overflow-y-auto rounded-lg border bg-white p-3 text-sm shadow dark:border-gray-700 dark:bg-gray-800"
-            >
-              <legend class="sr-only">Lecture halls to show</legend>
-              <label class="mb-2 block font-semibold">
-                <input type="checkbox" :checked="showAll" @change="toggleAll(($event.target as HTMLInputElement).checked)" />
-                All
-              </label>
-              <label v-for="hall in hallOptions" :key="hall.id" class="block">
-                <input
-                  type="checkbox"
-                  :checked="isShown(hall.id)"
-                  @change="toggleHall(hall.id, ($event.target as HTMLInputElement).checked)"
-                />
-                {{ hall.name }}
-              </label>
-            </fieldset>
-          </div>
+        <div class="relative">
+          <button
+            type="button"
+            class="tum-live-button-secondary tum-live-button px-3 py-1 text-sm"
+            :aria-expanded="filterOpen"
+            aria-controls="schedule-halls"
+            @click="filterOpen = !filterOpen"
+          >
+            Lecture halls
+          </button>
+          <fieldset
+            v-show="filterOpen"
+            id="schedule-halls"
+            class="text-3 absolute right-0 z-20 mt-2 max-h-96 w-64 overflow-y-auto rounded-lg border bg-white p-3 text-sm shadow dark:border-gray-700 dark:bg-gray-800"
+          >
+            <legend class="sr-only">Lecture halls to show</legend>
+            <label class="mb-2 block font-semibold">
+              <input type="checkbox" :checked="showAll" @change="toggleAll(($event.target as HTMLInputElement).checked)" />
+              All
+            </label>
+            <label v-for="hall in hallOptions" :key="hall.id" class="block">
+              <input
+                type="checkbox"
+                :checked="isShown(hall.id)"
+                @change="toggleHall(hall.id, ($event.target as HTMLInputElement).checked)"
+              />
+              {{ hall.name }}
+            </label>
+          </fieldset>
         </div>
       </header>
 

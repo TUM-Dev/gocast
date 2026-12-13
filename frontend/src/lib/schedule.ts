@@ -12,7 +12,6 @@ export interface ScheduledLecture {
   streamId: number;
   courseId: number;
   courseName: string;
-  organization: string;
   name: string;
   description: string;
   start: Date;
@@ -30,24 +29,6 @@ export interface ScheduleLectureHall {
 
 /** Stands for lectures in no hall in a hall filter, as on the server. */
 export const SELF_STREAMED = 0;
-
-/** The label a lecture's organization is filtered and shown under, courses without one included. */
-export function organizationLabel(organization: string): string {
-  return organization.trim() || "Unassigned";
-}
-
-/** Applies the hall and organization filters without requiring a preset list of organizations. */
-export function filterScheduleLectures(
-  lectures: readonly ScheduledLecture[],
-  halls: readonly number[] | "all",
-  organization: string,
-): ScheduledLecture[] {
-  return lectures.filter(
-    (lecture) =>
-      (halls === "all" || halls.includes(lecture.lectureHallId)) &&
-      (!organization || organizationLabel(lecture.organization) === organization),
-  );
-}
 
 /**
  * The lectures overlapping [from, to). `halls` limits them to those halls, with
@@ -70,7 +51,6 @@ export async function fetchSchedule(
     streamId: l.streamId,
     courseId: l.courseId,
     courseName: l.courseName,
-    organization: l.organization,
     name: l.name,
     description: l.description,
     // Always sent; the epoch fallback only keeps a malformed answer from throwing.
