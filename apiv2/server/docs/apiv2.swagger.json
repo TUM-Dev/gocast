@@ -1168,7 +1168,7 @@
     "/admin/server-stats": {
       "get": {
         "summary": "Get server-wide usage statistics.",
-        "description": "Retrieves the quick counters and the charted activity for the whole deployment, i.e. the same data api/statistics.go serves a course for, with courseID 0. Requires the server.administer permission.",
+        "description": "Retrieves the quick counters and the charted activity for the whole deployment, i.e. the same data getCourseStats returns for a single course. Requires the server.administer permission.",
         "operationId": "AdminService_getServerStats",
         "responses": {
           "200": {

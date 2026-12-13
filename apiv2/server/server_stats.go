@@ -92,8 +92,8 @@ func (a *API) GetServerStats(ctx context.Context, _ *emptypb.Empty) (*protobuf.S
 	}, nil
 }
 
-// numLectures mirrors model.Course.NumStreams(), which the old page called on a
-// Course carrying every stream in the deployment for the courseID == 0 case.
+// numLectures applies model.Course.NumStreams()'s rule to every stream in the
+// deployment.
 func numLectures(streams []model.Stream) int {
 	count := 0
 	for _, stream := range streams {
@@ -112,12 +112,14 @@ func serverStatsSeries(label string, stats []dao.Stat) *protobuf.ServerStatsSeri
 	return &protobuf.ServerStatsSeries{Label: label, Points: points}
 }
 
-// ExportServerStats provides the server-wide statistics as a single downloadable file.
+// ExportServerStats bundles the same data GetServerStats renders into charts as a
+// single downloadable file.
 func (a *API) ExportServerStats(ctx context.Context, req *protobuf.ExportServerStatsRequest) (*httpbody.HttpBody, error) {
 	return a.exportUsageStats(serverStatsCourseID, req.GetFormat())
 }
 
-// exportUsageStats renders usageStats using the established JSON and CSV entry names.
+// exportUsageStats renders usageStats with the established JSON and CSV entry names,
+// so spreadsheets built on earlier exports keep working.
 func (a *API) exportUsageStats(courseID uint, format string) (*httpbody.HttpBody, error) {
 	if format != "json" && format != "csv" {
 		return nil, e.WithStatus(http.StatusBadRequest, errors.New("format must be 'json' or 'csv'"))

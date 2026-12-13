@@ -68,8 +68,8 @@ onMounted(async () => {
       <p v-if="loading" class="text-5 text-sm">Loading statistics…</p>
 
       <!--
-        The old page only showed the partial-history note for a course created in 2022
-        or earlier, or for courseID 0 -- which this page always is.
+        The partial-history note applies to courses created in 2022 or earlier and to
+        the server-wide view, which this page always is.
       -->
       <StatsPanel
         v-else-if="stats"

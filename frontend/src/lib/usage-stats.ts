@@ -74,7 +74,7 @@ export interface StatsChart {
 }
 
 /**
- * The colors used by the statistics charts.
+ * Charts default to blue; some override it with live or vod per chart.
  */
 export const chartColors = {
   blue: "#427dbd",
@@ -82,7 +82,7 @@ export const chartColors = {
   vod: "#2a7dd1",
 } as const;
 
-/** The server and course pages' counters. */
+/** The server and course pages' counters, in the order admins already know. */
 export function usageCounters(stats: UsageStats): StatsCounter[] {
   return [
     { label: "Enrolled Students", value: stats.numStudents },
@@ -92,7 +92,7 @@ export function usageCounters(stats: UsageStats): StatsCounter[] {
   ];
 }
 
-/** The server and course pages' five charts. */
+/** The server and course pages' five charts, in the order admins already know. */
 export function usageCharts(stats: UsageStats): StatsChart[] {
   const { blue, live, vod } = chartColors;
   return [
