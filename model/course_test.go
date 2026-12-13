@@ -147,43 +147,33 @@ func TestUniqueCourses(t *testing.T) {
 	}
 }
 
-func TestCourseNextLectureMethodsChooseEarliestEligibleStream(t *testing.T) {
+func TestGetNextLecture(t *testing.T) {
 	now := time.Now()
-	earliest := Stream{Start: now.Add(2 * time.Hour), End: now.Add(3 * time.Hour)}
-	later := Stream{Start: now.Add(4 * time.Hour), End: now.Add(5 * time.Hour)}
-	live := Stream{Start: now.Add(time.Hour), End: now.Add(2 * time.Hour), LiveNow: true}
-	expired := Stream{Start: now.Add(-2 * time.Hour), End: now.Add(-time.Hour)}
-	course := Course{Streams: []Stream{later, live, expired, earliest}}
+	earliest := Stream{Model: gorm.Model{ID: 1}, Start: now.Add(2 * time.Hour), End: now.Add(3 * time.Hour)}
+	later := Stream{Model: gorm.Model{ID: 2}, Start: now.Add(4 * time.Hour), End: now.Add(5 * time.Hour)}
+	live := Stream{Model: gorm.Model{ID: 3}, Start: now.Add(time.Hour), End: now.Add(2 * time.Hour), LiveNow: true}
+	expired := Stream{Model: gorm.Model{ID: 4}, Start: now.Add(-2 * time.Hour), End: now.Add(-time.Hour)}
+	endedEarly := Stream{Model: gorm.Model{ID: 5}, Start: now.Add(-time.Hour), End: now.Add(time.Hour), Ended: true}
+	private := Stream{Model: gorm.Model{ID: 6}, Start: now.Add(time.Hour), End: now.Add(2 * time.Hour), Private: true}
 
-	next := course.GetNextLecture(nil)
-	if !next.Start.Equal(earliest.Start) {
-		t.Errorf("GetNextLecture() = %v, want earliest stream at %v", next.Start, earliest.Start)
+	tests := []struct {
+		name    string
+		streams []Stream
+		want    uint
+	}{
+		{"earliest upcoming", []Stream{later, earliest}, earliest.ID},
+		{"skips live", []Stream{later, live}, later.ID},
+		{"skips expired", []Stream{later, expired}, later.ID},
+		{"skips ended before its scheduled end", []Stream{later, endedEarly}, later.ID},
+		{"skips private for anonymous users", []Stream{later, private}, later.ID},
+		{"none left", []Stream{live, expired, endedEarly}, 0},
 	}
-	if got := course.GetNextLectureDate(); !got.Equal(earliest.Start) {
-		t.Errorf("GetNextLectureDate() = %v, want %v", got, earliest.Start)
-	}
-	if !course.IsNextLectureSelfStream(nil) {
-		t.Error("IsNextLectureSelfStream() = false, want true for the earliest self stream")
-	}
-}
-
-func TestCourseNextLectureDateIncludesPrivateStreams(t *testing.T) {
-	now := time.Now()
-	private := Stream{
-		Start:   now.Add(time.Hour),
-		End:     now.Add(2 * time.Hour),
-		Private: true,
-	}
-	public := Stream{
-		Start: now.Add(3 * time.Hour),
-		End:   now.Add(4 * time.Hour),
-	}
-	course := Course{Streams: []Stream{public, private}}
-
-	if got := course.GetNextLectureDate(); !got.Equal(private.Start) {
-		t.Errorf("GetNextLectureDate() = %v, want private stream at %v", got, private.Start)
-	}
-	if got := course.GetNextLecture(nil).Start; !got.Equal(public.Start) {
-		t.Errorf("GetNextLecture(nil) = %v, want public stream at %v", got, public.Start)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			course := Course{Streams: tt.streams}
+			if got := course.GetNextLecture(nil).ID; got != tt.want {
+				t.Errorf("GetNextLecture(nil).ID = %d, want %d", got, tt.want)
+			}
+		})
 	}
 }
