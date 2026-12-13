@@ -9520,6 +9520,9 @@
         },
         "organization": {
           "type": "string"
+        },
+        "liveNow": {
+          "type": "boolean"
         }
       }
     },

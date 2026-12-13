@@ -9244,6 +9244,7 @@ type ScheduledLecture struct {
 	LectureHallId   uint32 `protobuf:"varint,8,opt,name=lecture_hall_id,json=lectureHallId,proto3" json:"lecture_hall_id,omitempty"`
 	LectureHallName string `protobuf:"bytes,9,opt,name=lecture_hall_name,json=lectureHallName,proto3" json:"lecture_hall_name,omitempty"`
 	Organization    string `protobuf:"bytes,10,opt,name=organization,proto3" json:"organization,omitempty"`
+	LiveNow         bool   `protobuf:"varint,11,opt,name=live_now,json=liveNow,proto3" json:"live_now,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -9346,6 +9347,13 @@ func (x *ScheduledLecture) GetOrganization() string {
 		return x.Organization
 	}
 	return ""
+}
+
+func (x *ScheduledLecture) GetLiveNow() bool {
+	if x != nil {
+		return x.LiveNow
+	}
+	return false
 }
 
 type GetScheduleResponse struct {
@@ -21455,7 +21463,7 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\x04from\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04from\x12*\n" +
 	"\x02to\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02to\x12(\n" +
 	"\x10lecture_hall_ids\x18\x03 \x03(\rR\x0electureHallIds\x12*\n" +
-	"\x11all_lecture_halls\x18\x04 \x01(\bR\x0fallLectureHalls\"\xfb\x02\n" +
+	"\x11all_lecture_halls\x18\x04 \x01(\bR\x0fallLectureHalls\"\x96\x03\n" +
 	"\x10ScheduledLecture\x12\x1b\n" +
 	"\tstream_id\x18\x01 \x01(\rR\bstreamId\x12\x1b\n" +
 	"\tcourse_id\x18\x02 \x01(\rR\bcourseId\x12\x1f\n" +
@@ -21468,7 +21476,8 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\x0flecture_hall_id\x18\b \x01(\rR\rlectureHallId\x12*\n" +
 	"\x11lecture_hall_name\x18\t \x01(\tR\x0flectureHallName\x12\"\n" +
 	"\forganization\x18\n" +
-	" \x01(\tR\forganization\"M\n" +
+	" \x01(\tR\forganization\x12\x19\n" +
+	"\blive_now\x18\v \x01(\bR\aliveNow\"M\n" +
 	"\x13GetScheduleResponse\x126\n" +
 	"\blectures\x18\x01 \x03(\v2\x1a.protobuf.ScheduledLectureR\blectures\"9\n" +
 	"\x13ScheduleLectureHall\x12\x0e\n" +

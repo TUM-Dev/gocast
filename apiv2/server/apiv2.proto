@@ -2861,6 +2861,7 @@ message ScheduledLecture {
   uint32 lecture_hall_id = 8;
   string lecture_hall_name = 9;
   string organization = 10;
+  bool live_now = 11;
 }
 
 message GetScheduleResponse {
