@@ -9511,6 +9511,9 @@
         },
         "lectureHallName": {
           "type": "string"
+        },
+        "liveNow": {
+          "type": "boolean"
         }
       }
     },

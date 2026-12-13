@@ -136,6 +136,7 @@ type ScheduleEntry struct {
 	End             time.Time
 	LectureHallID   uint
 	LectureHallName string
+	LiveNow         bool
 }
 
 // GetSchedule is GetStreamsForLectureHallIcal for a window the caller chooses rather
@@ -149,7 +150,7 @@ func (d lectureHallsDao) GetSchedule(userID uint, from, to time.Time, lectureHal
 		Select("streams.id AS stream_id, courses.id AS course_id, courses.name AS course_name, "+
 			"streams.name, streams.description, streams.start, streams.end, "+
 			"IFNULL(streams.lecture_hall_id, 0) AS lecture_hall_id, "+
-			"IFNULL(lecture_halls.name, '') AS lecture_hall_name").
+			"IFNULL(lecture_halls.name, '') AS lecture_hall_name, streams.live_now").
 		Where("streams.start < ? AND streams.end > ?", to, from).
 		Where("courses.deleted_at IS NULL").
 		Where("(? = 0 OR courses.user_id = ? OR EXISTS "+

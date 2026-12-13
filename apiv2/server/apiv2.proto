@@ -2860,6 +2860,7 @@ message ScheduledLecture {
   // 0 and empty for a lecture in no hall (self-streamed).
   uint32 lecture_hall_id = 8;
   string lecture_hall_name = 9;
+  bool live_now = 10;
 }
 
 message GetScheduleResponse {

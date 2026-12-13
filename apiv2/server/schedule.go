@@ -68,6 +68,7 @@ func (a *API) GetSchedule(ctx context.Context, req *protobuf.GetScheduleRequest)
 			End:             timestamppb.New(entry.End),
 			LectureHallId:   uint32(entry.LectureHallID),
 			LectureHallName: entry.LectureHallName,
+			LiveNow:         entry.LiveNow,
 		})
 	}
 	return &protobuf.GetScheduleResponse{Lectures: lectures}, nil
