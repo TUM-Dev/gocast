@@ -8,10 +8,7 @@ import { users } from "./seed";
  * endpoints behind it refuse everyone without server.administer — a hidden control
  * being no substitute for that.
  *
- * api/statistics.go's getStats/exportStats handlers still serve the per-lecture
- * statistics page and the edit-course page's statistics tab, and are unrelated to
- * this page beyond sharing the "courseID 0 means every course" convention. The
- * course's own statistics page is course-stats.spec.ts.
+ * Course-specific statistics are covered separately in course-stats.spec.ts.
  */
 
 test.describe("the server statistics page", () => {
@@ -35,8 +32,7 @@ test.describe("the server statistics page", () => {
   test("draws a chart per activity breakdown", async ({ page }) => {
     await login(page, users.admin, "/admin/server-stats");
 
-    // One canvas each for live activity, VoD activity, hourly, weekday and daily —
-    // matching the five charts the old page drew with the same library.
+    // One canvas each for live activity, VoD activity, hourly, weekday and daily.
     await expect(page.locator("canvas")).toHaveCount(5);
   });
 
