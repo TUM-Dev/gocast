@@ -16,7 +16,6 @@ import {
   fetchScheduleLectureHalls,
   filterScheduleLectures,
   organizationLabel,
-  scheduleOrganizationColor,
   updateLecture,
   type ScheduleLectureHall,
   type ScheduledLecture,
@@ -97,11 +96,6 @@ async function events(info: EventSourceFuncArg) {
       title: lecture.courseName,
       start: lecture.start,
       end: lecture.end,
-      backgroundColor: scheduleOrganizationColor(lecture.organization),
-      // Dark for both kinds so the solid border stays visible on the white grid;
-      // only the style (see .schedule-self-stream) tells them apart.
-      borderColor: "#111827",
-      textColor: "#ffffff",
       classNames: lecture.lectureHallId === SELF_STREAMED ? ["schedule-self-stream"] : [],
       extendedProps: { lecture },
     }));
@@ -141,6 +135,9 @@ function onKeydown(event: KeyboardEvent): void {
   if (event.key === "Escape" && selected.value) close();
 }
 
+// The schedule is only fetched on navigation; this keeps the live dots current.
+let refresh: ReturnType<typeof setInterval> | undefined;
+
 onMounted(async () => {
   const user = await auth.load().catch(() => null);
   if (!user) {
@@ -177,6 +174,12 @@ onMounted(async () => {
       const lecture = event.extendedProps.lecture as ScheduledLecture;
       const streamType = lecture.lectureHallId === SELF_STREAMED ? "Self-stream" : "Lecture hall";
       el.title = `${lecture.courseName} · ${organizationLabel(lecture.organization)} · ${streamType}`;
+      if (lecture.liveNow) {
+        el.title += " · Live";
+        const dot = document.createElement("span");
+        dot.className = "schedule-live-dot";
+        el.append(dot);
+      }
       const time = el.querySelector(".fc-event-time");
       if (time) time.append(` · ${lecture.lectureHallName || "Self-stream"}`);
     },
@@ -184,10 +187,12 @@ onMounted(async () => {
   };
   calendar = new Calendar(calendarEl.value, options);
   calendar.render();
+  refresh = setInterval(() => calendar?.refetchEvents(), 60_000);
   window.addEventListener("keydown", onKeydown);
 });
 
 onUnmounted(() => {
+  clearInterval(refresh);
   calendar?.destroy();
   calendar = null;
   window.removeEventListener("keydown", onKeydown);
@@ -241,7 +246,7 @@ onUnmounted(() => {
       </header>
 
       <p class="text-4 text-xs">
-        Event color identifies the organization; solid border means lecture hall, dashed border means self-stream.
+        Striped lectures are self-streamed; a red dot marks a lecture that is live.
       </p>
 
       <p v-if="loadError" class="rounded-lg bg-danger/25 px-2 py-2 text-sm" role="alert">
@@ -358,8 +363,23 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
-.schedule-calendar .schedule-self-stream {
-  border-style: dashed;
+.schedule-calendar .fc-v-event.schedule-self-stream {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 6px,
+    rgb(255 255 255 / 0.18) 6px 12px
+  );
+}
+
+.schedule-calendar .schedule-live-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: #dc2626;
+  box-shadow: 0 0 0 1.5px #ffffff;
 }
 
 .schedule-calendar .fc-timegrid-event {

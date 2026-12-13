@@ -5,7 +5,6 @@ import {
   SELF_STREAMED,
   fetchSchedule,
   filterScheduleLectures,
-  scheduleOrganizationColor,
   updateLecture,
   type ScheduledLecture,
 } from "./schedule";
@@ -74,6 +73,7 @@ describe("fetchSchedule", () => {
           name: "VL 5",
           start: "2026-10-05T21:45:00Z",
           end: "2026-10-05T21:59:00Z",
+          liveNow: true,
         },
       ],
     });
@@ -86,14 +86,7 @@ describe("fetchSchedule", () => {
     expect(lecture.lectureHallId).toBe(0);
     expect(lecture.lectureHallName).toBe("");
     expect(lecture.description).toBe("");
-  });
-});
-
-describe("scheduleOrganizationColor", () => {
-  it("assigns stable colors and handles unassigned organizations", () => {
-    expect(scheduleOrganizationColor("CIT")).toBe(scheduleOrganizationColor("CIT"));
-    expect(scheduleOrganizationColor("CIT")).not.toBe(scheduleOrganizationColor("IN"));
-    expect(scheduleOrganizationColor("")).toBe("#475569");
+    expect(lecture.liveNow).toBe(true);
   });
 });
 
@@ -109,6 +102,7 @@ describe("filterScheduleLectures", () => {
     end: to,
     lectureHallId,
     lectureHallName: "",
+    liveNow: false,
   });
 
   it("filters by organization and hall while retaining unassigned courses", () => {

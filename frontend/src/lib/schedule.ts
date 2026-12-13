@@ -20,6 +20,7 @@ export interface ScheduledLecture {
   /** 0 for a lecture in no hall, i.e. self-streamed. */
   lectureHallId: number;
   lectureHallName: string;
+  liveNow: boolean;
 }
 
 export interface ScheduleLectureHall {
@@ -77,25 +78,13 @@ export async function fetchSchedule(
     end: l.end ? timestampDate(l.end) : new Date(0),
     lectureHallId: l.lectureHallId,
     lectureHallName: l.lectureHallName,
+    liveNow: l.liveNow,
   }));
 }
 
 export async function fetchScheduleLectureHalls(): Promise<ScheduleLectureHall[]> {
   const res = await apiGetMessage(ListScheduleLectureHallsResponseSchema, "/schedule/lecture-halls");
   return res.lectureHalls.map((h) => ({ id: h.id, name: h.name }));
-}
-
-/** Stable color assignment so an organization's lectures keep their color across views. */
-export function scheduleOrganizationColor(organization: string): string {
-  const value = organization.trim();
-  if (!value) return "#475569";
-
-  let hash = 2166136261;
-  for (let i = 0; i < value.length; i++) {
-    hash ^= value.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return `hsl(${(hash >>> 0) % 360} 72% 36%)`;
 }
 
 /** Sets whichever of name and description is given and leaves the other. */
