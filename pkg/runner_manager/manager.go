@@ -446,16 +446,20 @@ func (m *Manager) streamStarted(ctx context.Context, req *protobuf.StreamStartNo
 	if err != nil {
 		return err
 	}
+
 	m.streamStartLock.Lock()
 	switch req.GetStreamVersion() {
 	case protobuf.StreamVersion_STREAM_VERSION_COMBINED:
-		m.dao.StreamsDao.SaveCOMBURL(&stream, *req.Url)
+		err = m.dao.StreamsDao.SaveCOMBURL(&stream, *req.Url)
 	case protobuf.StreamVersion_STREAM_VERSION_PRESENTATION:
-		m.dao.StreamsDao.SavePRESURL(&stream, *req.Url)
+		err = m.dao.StreamsDao.SavePRESURL(&stream, *req.Url)
 	case protobuf.StreamVersion_STREAM_VERSION_CAMERA:
-		m.dao.StreamsDao.SaveCAMURL(&stream, *req.Url)
+		err = m.dao.StreamsDao.SaveCAMURL(&stream, *req.Url)
 	}
 	m.streamStartLock.Unlock()
+	if err != nil {
+		return err
+	}
 
 	m.notifyLiveState(stream.ID, true)
 
