@@ -100,6 +100,12 @@ describe("installClip", () => {
     expect(player.seekable().end(0)).toBe(60);
   });
 
+  it("reports zero buffered progress when the buffer ends before the clip", () => {
+    const { player } = clipped({ start: 350, end: 450 });
+    const buffered = player.buffered();
+    expect(buffered.end(buffered.length - 1)).toBe(0);
+  });
+
   it("converts between the clocks", () => {
     const { handle } = clipped({ start: 100, end: 160 });
     expect(handle.toRecordingTime(12)).toBe(112);
