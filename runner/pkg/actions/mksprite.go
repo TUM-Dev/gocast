@@ -39,6 +39,9 @@ const (
 // must not fail a job whose VoD is made and already published, and a redo of the
 // post-processing can fix it.
 func MkSprite(ctx context.Context, logger *slog.Logger, notify chan *protobuf.Notification, d map[string]any, _ *metrics.Broker) error {
+	if vodDeferred(logger, d) {
+		return nil
+	}
 	streamID, ok := d["streamID"].(uint64)
 	if !ok {
 		return AbortingError(fmt.Errorf("no stream id in context"))
