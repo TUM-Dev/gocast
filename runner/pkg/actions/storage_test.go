@@ -50,6 +50,27 @@ func TestStorageGateReturnsTheError(t *testing.T) {
 	}
 }
 
+// The wait for the call in flight must not eat into the timeout of the call after it.
+func TestStorageGateGivesEachCallItsOwnTimeout(t *testing.T) {
+	g := &storageGate{}
+	release := make(chan struct{})
+	g.inFlight = release
+	go func() {
+		time.Sleep(150 * time.Millisecond)
+		g.mu.Lock()
+		g.inFlight = nil
+		g.mu.Unlock()
+		close(release)
+	}()
+	err := g.do(context.Background(), 200*time.Millisecond, func() error {
+		time.Sleep(100 * time.Millisecond)
+		return nil
+	})
+	if err != nil {
+		t.Errorf("err = %v, want nil", err)
+	}
+}
+
 // The storage being down only delays the VoD: waitForStorage keeps going until it is back.
 func TestWaitForStorageWaitsUntilTheStorageIsBack(t *testing.T) {
 	prevTimeout, prevMin, prevMax, prevGate := storageTimeout, storageRetryInitial, storageRetryLongest, storage
@@ -113,11 +134,13 @@ func TestWaitForStorageGivesUpOnPermanentErrors(t *testing.T) {
 func TestIsOutage(t *testing.T) {
 	for err, want := range map[error]bool{
 		errStorageUnresponsive: true,
-		&os.PathError{Op: "mkdir", Path: "/mass/1", Err: syscall.EIO}:      true,
-		&os.PathError{Op: "mkdir", Path: "/mass/1", Err: syscall.ENOTCONN}: true,
-		&os.PathError{Op: "mkdir", Path: "/mass/1", Err: syscall.EACCES}:   false,
-		&os.PathError{Op: "mkdir", Path: "/mass/1", Err: syscall.EROFS}:    false,
-		&os.PathError{Op: "mkdir", Path: "/mass/1", Err: syscall.ENOSPC}:   false,
+		&os.PathError{Op: "mkdir", Path: "/mass/1", Err: syscall.EIO}:       true,
+		&os.PathError{Op: "mkdir", Path: "/mass/1", Err: syscall.ENOTCONN}:  true,
+		&os.PathError{Op: "mkdir", Path: "/mass/1", Err: syscall.ETIMEDOUT}: true,
+		&os.PathError{Op: "mkdir", Path: "/mass/1", Err: syscall.EHOSTDOWN}: true,
+		&os.PathError{Op: "mkdir", Path: "/mass/1", Err: syscall.EACCES}:    false,
+		&os.PathError{Op: "mkdir", Path: "/mass/1", Err: syscall.EROFS}:     false,
+		&os.PathError{Op: "mkdir", Path: "/mass/1", Err: syscall.ENOSPC}:    false,
 	} {
 		if got := isOutage(err); got != want {
 			t.Errorf("isOutage(%v) = %v, want %v", err, got, want)

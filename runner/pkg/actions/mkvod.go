@@ -36,9 +36,6 @@ func MkVOD(ctx context.Context, logger *slog.Logger, notify chan *protobuf.Notif
 		return AbortingError(fmt.Errorf("no recordingDir in context"))
 	}
 
-	metrics.ConvertingProgresses.With(metrics.With().Stream(streamID).L()).Inc()
-	defer metrics.ConvertingProgresses.With(metrics.With().Stream(streamID).L()).Dec()
-
 	vodDir := path.Join(config.Config.StoragePath, fmt.Sprintf("%d", streamID), streamVersion)
 	drained, _ := d["drained"].(<-chan struct{})
 	err := waitForStorage(ctx, drained, logger, vodDir)
@@ -57,6 +54,10 @@ func MkVOD(ctx context.Context, logger *slog.Logger, notify chan *protobuf.Notif
 	if err := unmarkPendingVoD(recordingDir); err != nil {
 		return fmt.Errorf("unmark pending VoD: %w", err)
 	}
+
+	// Only now: a wait for the storage, which can take hours, converts nothing.
+	metrics.ConvertingProgresses.With(metrics.With().Stream(streamID).L()).Inc()
+	defer metrics.ConvertingProgresses.With(metrics.With().Stream(streamID).L()).Dec()
 	err = convertStream(ctx, logger, streamID, path.Join(recordingDir, "playlist.m3u8"), vodDir, "playlist.m3u8")
 	if err != nil {
 		return AbortingError(fmt.Errorf("convert stream: %w", err))

@@ -19,6 +19,9 @@ import (
 // duration in the lists, which a redo of the post-processing can fix, but it must not fail
 // a job whose VoD is made and already published.
 func MkDuration(ctx context.Context, logger *slog.Logger, notify chan *protobuf.Notification, d map[string]any, _ *metrics.Broker) error {
+	if vodDeferred(logger, d) {
+		return nil
+	}
 	streamID, ok := d["streamID"].(uint64)
 	if !ok {
 		return AbortingError(fmt.Errorf("no stream id in context"))

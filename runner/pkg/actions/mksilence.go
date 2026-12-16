@@ -35,6 +35,9 @@ type Silence struct {
 // A failed scan is logged and otherwise ignored. Silences are a convenience for viewers, so
 // it must neither fail the job nor be retried: the scan decodes the whole audio track.
 func MkSilence(ctx context.Context, logger *slog.Logger, notify chan *protobuf.Notification, d map[string]any, _ *metrics.Broker) error {
+	if vodDeferred(logger, d) {
+		return nil
+	}
 	streamID, ok := d["streamID"].(uint64)
 	if !ok {
 		return AbortingError(fmt.Errorf("no stream id in context"))

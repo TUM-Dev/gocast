@@ -81,18 +81,18 @@ func writeMarker(recordingDir string, b []byte) error {
 	return os.Rename(f.Name(), path.Join(recordingDir, VoDPendingFile))
 }
 
-// UnlessVoDPending runs a only if the recording has no VoDPendingFile, that is, unless
-// MkVOD left the VoD to the next start of the runner. a would otherwise work on the
-// recording on the local disk for nothing, while the runner drains: the next start
-// runs it again.
-func UnlessVoDPending(a Action) Action {
-	return func(ctx context.Context, log *slog.Logger, notify chan *protobuf.Notification, d map[string]any, m *metrics.Broker) error {
-		if recordingDir, ok := d["recordingDir"].(string); ok && vodPending(recordingDir) {
-			log.Info("skipped, VoD left to the next start of the runner")
-			return nil
-		}
-		return a(ctx, log, notify, d, m)
+// vodDeferred tells whether MkVOD left the VoD to the next start of the runner, for the
+// actions after it: they would otherwise work on the recording on the local disk for
+// nothing, while the runner drains, as the next start runs them again. It is a check in
+// each action rather than a wrapper around them, as a wrapper's name is what the runner
+// logs and traces.
+func vodDeferred(log *slog.Logger, d map[string]any) bool {
+	recordingDir, ok := d["recordingDir"].(string)
+	if !ok || !vodPending(recordingDir) {
+		return false
 	}
+	log.Info("skipped, VoD left to the next start of the runner")
+	return true
 }
 
 // ReadPendingVoD reads a VoDPendingFile.

@@ -44,14 +44,14 @@ func vodActions(detectSilence bool) []actions.Action {
 	vod := []actions.Action{
 		actions.MarkVoDPending,
 		actions.MkVOD,
-		actions.UnlessVoDPending(actions.MkDuration),
+		actions.MkDuration,
 		actions.CheckVoD,
-		actions.UnlessVoDPending(actions.MkThumb),
-		actions.UnlessVoDPending(actions.MkSprite),
+		actions.MkThumb,
+		actions.MkSprite,
 	}
 	if detectSilence {
 		// Last, and non-fatal on failure: it is a long scan nobody should wait for or retry.
-		vod = append(vod, actions.UnlessVoDPending(actions.MkSilence))
+		vod = append(vod, actions.MkSilence)
 	}
 	return vod
 }

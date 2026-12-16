@@ -21,8 +21,8 @@ func CheckVoD(ctx context.Context, logger *slog.Logger, _ chan *protobuf.Notific
 	// the next start of the runner makes the VoD: the job was cancelled or the runner
 	// drained. There is nothing to judge, and a .keep would have the recording backed up
 	// and removed under the VoD that is still to come.
-	if recordingDir, ok := d["recordingDir"].(string); ok && vodPending(recordingDir) {
-		return AbortingError(fmt.Errorf("VoD left to the next start of the runner"))
+	if vodDeferred(logger, d) {
+		return nil
 	}
 	duration, err := checkVoD(ctx, logger, d, metrics)
 	recordingDir, ok := d["recordingDir"].(string)

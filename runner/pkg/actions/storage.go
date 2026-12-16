@@ -21,7 +21,7 @@ var errDraining = errors.New("runner is draining")
 // unavailable, which passes, as opposed to an error a retry can't change, like a
 // read-only or full file system or a wrong StoragePath.
 func isOutage(err error) bool {
-	for _, e := range []error{errStorageUnresponsive, syscall.EIO, syscall.ESTALE, syscall.ENOTCONN, syscall.ESHUTDOWN} {
+	for _, e := range []error{errStorageUnresponsive, syscall.EIO, syscall.ESTALE, syscall.ENOTCONN, syscall.ESHUTDOWN, syscall.ETIMEDOUT, syscall.EHOSTDOWN} {
 		if errors.Is(err, e) {
 			return true
 		}
@@ -56,8 +56,8 @@ type storageGate struct {
 
 var storage = &storageGate{}
 
-// do runs fn and returns its error, or errStorageUnresponsive if fn, or the call in flight
-// before it, did not return within timeout.
+// do runs fn and returns its error, or errStorageUnresponsive if the call in flight before
+// it, or fn itself, did not return within timeout.
 func (g *storageGate) do(ctx context.Context, timeout time.Duration, fn func() error) error {
 	deadline := time.NewTimer(timeout)
 	defer deadline.Stop()
@@ -77,6 +77,9 @@ func (g *storageGate) do(ctx context.Context, timeout time.Duration, fn func() e
 	done := make(chan struct{})
 	g.inFlight = done
 	g.mu.Unlock()
+	// The wait for the call before is not this call's: a slow storage that answered it
+	// late would otherwise leave this one too little time and count as down.
+	deadline.Reset(timeout)
 
 	var err error
 	go func() {

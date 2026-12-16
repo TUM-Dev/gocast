@@ -11,8 +11,6 @@ import (
 	"time"
 
 	"github.com/tum-dev/gocast/runner/config"
-	"github.com/tum-dev/gocast/runner/pkg/metrics"
-	"github.com/tum-dev/gocast/runner/protobuf"
 )
 
 // pendingRecording is a recording directory with a VoDPendingFile, as MarkVoDPending
@@ -51,8 +49,8 @@ var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
 // recording backed up and removed under it.
 func TestCheckVoDLeavesAPendingVoDAlone(t *testing.T) {
 	dir, d := pendingRecording(t)
-	if err := CheckVoD(context.Background(), quiet, nil, d, testBroker()); err == nil {
-		t.Error("CheckVoD succeeded without a VoD")
+	if err := CheckVoD(context.Background(), quiet, nil, d, testBroker()); err != nil {
+		t.Errorf("CheckVoD: %v, want nil: deferring is no error", err)
 	}
 	if got := managementFiles(t, dir); len(got) > 0 {
 		t.Errorf("CheckVoD wrote %v next to the VoDPendingFile", got)
@@ -122,22 +120,18 @@ func TestMkVODKeepsTheMarkerOnDrain(t *testing.T) {
 
 // After MkVOD left the VoD to the next start, the post-processing must not scan the local
 // recording while the runner drains. Once the VoD is being written, it must.
-func TestUnlessVoDPendingSkipsLeftVoDs(t *testing.T) {
+func TestPostProcessingSkipsDeferredVoDs(t *testing.T) {
 	dir, d := pendingRecording(t)
-	ran := false
-	a := UnlessVoDPending(func(context.Context, *slog.Logger, chan *protobuf.Notification, map[string]any, *metrics.Broker) error {
-		ran = true
-		return nil
-	})
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	if err := a(context.Background(), log, nil, d, nil); err != nil || ran {
-		t.Fatalf("err = %v, ran = %v, want skipped", err, ran)
+	for name, a := range map[string]Action{"MkDuration": MkDuration, "MkThumb": MkThumb, "MkSprite": MkSprite, "MkSilence": MkSilence} {
+		if err := a(context.Background(), quiet, nil, d, testBroker()); err != nil {
+			t.Errorf("%s: %v, want skipped", name, err)
+		}
 	}
 	if err := unmarkPendingVoD(dir); err != nil {
 		t.Fatal(err)
 	}
-	if err := a(context.Background(), log, nil, d, nil); err != nil || !ran {
-		t.Fatalf("err = %v, ran = %v, want run", err, ran)
+	if vodDeferred(quiet, d) {
+		t.Error("vodDeferred without a VoDPendingFile")
 	}
 }
 
