@@ -459,7 +459,7 @@ func (a *API) DeleteLectures(ctx context.Context, req *protobuf.DeleteLecturesRe
 
 	a.discardLive(ctx, streams)
 	for _, stream := range streams {
-		if err := a.dao.StreamsDao.RemoveStream(fmt.Sprintf("%d", stream.ID)); err != nil {
+		if err := a.dao.StreamsDao.RemoveStream(stream.ID); err != nil {
 			return nil, e.WithStatus(http.StatusInternalServerError, err)
 		}
 		a.audit(ctx, model.AuditStreamDelete,
@@ -579,7 +579,7 @@ func (a *API) CopyLecture(ctx context.Context, req *protobuf.CopyLectureRequest)
 	a.audit(ctx, model.AuditStreamCreate, fmt.Sprintf("%d: %s to course %d as %d",
 		originalID, map[bool]string{true: "moved", false: "copied"}[req.GetMove()], target.ID, copied.ID), forStream(copied))
 	if req.GetMove() {
-		if err := a.dao.StreamsDao.RemoveStream(fmt.Sprintf("%d", originalID)); err != nil {
+		if err := a.dao.StreamsDao.RemoveStream(originalID); err != nil {
 			return nil, e.WithStatus(http.StatusInternalServerError, err)
 		}
 		a.audit(ctx, model.AuditStreamDelete, fmt.Sprintf("%d: moved away to course %d", originalID, target.ID), forStream(original))

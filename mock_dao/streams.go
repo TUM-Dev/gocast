@@ -420,7 +420,7 @@ func (mr *MockStreamsDaoMockRecorder) HasRunnerJobForStreamVersion(streamID, ver
 }
 
 // RemoveStream mocks base method.
-func (m *MockStreamsDao) RemoveStream(streamID string) error {
+func (m *MockStreamsDao) RemoveStream(streamID uint) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "RemoveStream", streamID)
 	ret0, _ := ret[0].(error)

@@ -77,7 +77,7 @@ type StreamsDao interface {
 	SetVOD(streamID uint, version model.StreamVersion, url string, vodPrivate bool) error
 
 	// RemoveStream deletes the stream and returns any database error.
-	RemoveStream(streamID string) error
+	RemoveStream(streamID uint) error
 	DeleteStreamsWithTumID(ids []uint)
 	UpdateLectureSeries(model.Stream) error
 	UpdateLectureSeriesTime(model.Stream) error
@@ -506,7 +506,7 @@ func (d streamsDao) createOrGetTestStreamAndCourse(user *model.User) (model.Stre
 	return stream, course, err
 }
 
-// Helper method to fetch test course for current user.
+// createOrGetTestCourse returns the user's test course, creating it if needed.
 func (d streamsDao) createOrGetTestCourse(user *model.User) (model.Course, error) {
 	var course model.Course
 	var userName string
@@ -778,7 +778,7 @@ func (d streamsDao) RemoveTranscodingProgress(streamVersion model.StreamVersion,
 	return DB.Unscoped().Where("version = ? AND stream_id = ?", streamVersion, streamId).Delete(&model.TranscodingProgress{}).Error
 }
 
-func (d streamsDao) RemoveStream(streamID string) error {
+func (d streamsDao) RemoveStream(streamID uint) error {
 	err := DB.Where("id = ?", streamID).Delete(&model.Stream{}).Error
 	Cache.Clear()
 	return err
