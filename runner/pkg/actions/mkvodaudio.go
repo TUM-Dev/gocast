@@ -46,11 +46,7 @@ func convertAudioVOD(ctx context.Context, inputPlaylist, audioDir string) (bool,
 		// silence so switching modes keeps the same position in the lecture.
 		args = append(args, "-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-b:a", "128k")
 	}
-	args = append(args,
-		"-f", "hls", "-hls_time", "20", "-hls_playlist_type", "vod",
-		"-hls_segment_filename", filepath.Join(workDir, "%05d.ts"),
-		filepath.Join(workDir, "playlist.m3u8"),
-	)
+	args = append(args, hlsOutputArgs(workDir)...)
 	command := exec.CommandContext(ctx, "ffmpeg", args...)
 	command.WaitDelay = 10 * time.Second
 	var stderr audioVODLog
