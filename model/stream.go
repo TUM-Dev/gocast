@@ -43,6 +43,11 @@ type Stream struct {
 	StartOffset            uint `gorm:"default:null"`
 	EndOffset              uint `gorm:"default:null"`
 	LectureHallID          uint `gorm:"default:null"`
+	// ScheduledLectureHallID is the hall the lecture was created in, by the campus
+	// import or a course administrator, or that a server administrator moved it to.
+	// The course's lecturers may switch LectureHallID between it and none
+	// (self-streamed), but not to any other hall.
+	ScheduledLectureHallID uint `gorm:"default:null"`
 	Silences               []Silence
 	Files                  []File `gorm:"foreignKey:StreamID"`
 	ThumbInterval          uint32 `gorm:"default:null"`

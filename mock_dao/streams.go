@@ -57,6 +57,20 @@ func (mr *MockStreamsDaoMockRecorder) AddVodView(id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddVodView", reflect.TypeOf((*MockStreamsDao)(nil).AddVodView), id)
 }
 
+// AssignLectureHall mocks base method.
+func (m *MockStreamsDao) AssignLectureHall(streamIDs []uint, lectureHallID uint) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AssignLectureHall", streamIDs, lectureHallID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// AssignLectureHall indicates an expected call of AssignLectureHall.
+func (mr *MockStreamsDaoMockRecorder) AssignLectureHall(streamIDs, lectureHallID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AssignLectureHall", reflect.TypeOf((*MockStreamsDao)(nil).AssignLectureHall), streamIDs, lectureHallID)
+}
+
 // ClearRunnerJobForStream mocks base method.
 func (m *MockStreamsDao) ClearRunnerJobForStream(streamID uint, version model.StreamVersion) error {
 	m.ctrl.T.Helper()
@@ -637,17 +651,17 @@ func (mr *MockStreamsDaoMockRecorder) SetThumbInterval(streamID, seconds any) *g
 }
 
 // SetVOD mocks base method.
-func (m *MockStreamsDao) SetVOD(streamID uint, version model.StreamVersion, url string, private bool) error {
+func (m *MockStreamsDao) SetVOD(streamID uint, version model.StreamVersion, url string, vodPrivate bool) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetVOD", streamID, version, url, private)
+	ret := m.ctrl.Call(m, "SetVOD", streamID, version, url, vodPrivate)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // SetVOD indicates an expected call of SetVOD.
-func (mr *MockStreamsDaoMockRecorder) SetVOD(streamID, version, url, private any) *gomock.Call {
+func (mr *MockStreamsDaoMockRecorder) SetVOD(streamID, version, url, vodPrivate any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetVOD", reflect.TypeOf((*MockStreamsDao)(nil).SetVOD), streamID, version, url, private)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetVOD", reflect.TypeOf((*MockStreamsDao)(nil).SetVOD), streamID, version, url, vodPrivate)
 }
 
 // ToggleVisibility mocks base method.

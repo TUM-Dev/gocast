@@ -131,14 +131,15 @@ func (s Service) SyncEvents(ctx context.Context, course model.Course, assignHall
 		}
 		room := rooms[e.RoomID]
 		course.Streams = append(course.Streams, model.Stream{
-			CourseID:         course.ID,
-			Start:            e.Start,
-			End:              e.End,
-			RoomName:         room.Name,
-			RoomCode:         room.Code,
-			LectureHallID:    halls[e.RoomID].ID,
-			TUMOnlineEventID: id,
-			StreamKey:        strings.ReplaceAll(uuid.NewV4().String(), "-", ""),
+			CourseID:               course.ID,
+			Start:                  e.Start,
+			End:                    e.End,
+			RoomName:               room.Name,
+			RoomCode:               room.Code,
+			LectureHallID:          halls[e.RoomID].ID,
+			ScheduledLectureHallID: halls[e.RoomID].ID,
+			TUMOnlineEventID:       id,
+			StreamKey:              strings.ReplaceAll(uuid.NewV4().String(), "-", ""),
 		})
 	}
 	return s.Dao.CoursesDao.UpdateCourse(ctx, course)

@@ -36,6 +36,12 @@ export interface CourseLecture {
   /** 0 for a lecture in no hall, i.e. self-streamed. */
   lectureHallId: number;
   lectureHallName: string;
+  /**
+   * The hall the lecture was created in or a server administrator moved it to, 0 for
+   * none. The course's lecturers may switch between it and self-streaming.
+   */
+  scheduledLectureHallId: number;
+  scheduledLectureHallName: string;
   /** Empty for a lecture in no series. */
   seriesIdentifier: string;
   /** The secret a self-streaming lecturer puts in the ingest URL. */
@@ -70,6 +76,8 @@ export function toLecture(l: CourseLectureAdmin): CourseLecture {
     end: l.end ? timestampDate(l.end) : new Date(0),
     lectureHallId: l.lectureHallId,
     lectureHallName: l.lectureHallName,
+    scheduledLectureHallId: l.scheduledLectureHallId,
+    scheduledLectureHallName: l.scheduledLectureHallName,
     seriesIdentifier: l.seriesIdentifier,
     streamKey: l.streamKey,
     chatEnabled: l.chatEnabled,

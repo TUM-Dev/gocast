@@ -423,7 +423,7 @@ service CourseService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       tags: "Courses"
       summary: "Change one of a course's lectures."
-      description: "Sets the fields that are present and leaves the rest: name, description, start and end (both or neither, end after start), lecture hall (0 for none), chat and visibility. The lecture must be one of the course's. Requires administering the course; setting the lecture hall also requires being a server administrator (403 otherwise, nothing saved). Unlike v1, viewers watching at the time are not told; they see the change on reload."
+      description: "Sets the fields that are present and leaves the rest: name, description, start and end (both or neither, end after start), lecture hall (0 for none), chat and visibility. The lecture must be one of the course's. Requires administering the course; only a server administrator may set any lecture hall; anyone else may only set 0 (self-streamed) or the lecture's scheduled hall (403 otherwise, nothing saved). Unlike v1, viewers watching at the time are not told; they see the change on reload."
     };
   }
 
@@ -448,7 +448,7 @@ service CourseService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       tags: "Courses"
       summary: "Change every lecture of a lecture's series."
-      description: "Sets the fields that are present on every lecture of the course sharing the lecture's series, the lecture included. Answers 400 for a lecture in no series. Requires administering the course; setting the lecture hall also requires being a server administrator (403 otherwise, nothing saved)."
+      description: "Sets the fields that are present on every lecture of the course sharing the lecture's series, the lecture included. Answers 400 for a lecture in no series. Requires administering the course; only a server administrator may set any lecture hall; anyone else may only set 0 (self-streamed) or the lecture's scheduled hall (403 otherwise, nothing saved)."
     };
   }
 
@@ -473,7 +473,7 @@ service CourseService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       tags: "Courses"
       summary: "Move some of a course's lectures to a lecture hall."
-      description: "Sets the hall of every lecture named, 0 for none (self-streamed). Changes nothing unless every lecture is the course's (404) and the hall exists (400). Requires administering the course and being a server administrator."
+      description: "Sets the hall of every lecture named, 0 for none (self-streamed), and schedules them there. Changes nothing unless every lecture is the course's (404) and the hall exists (400). Requires administering the course and being a server administrator."
     };
   }
 
@@ -2885,7 +2885,8 @@ message UpdateLectureRequest {
   // Both or neither; end must be after start.
   google.protobuf.Timestamp start = 5;
   google.protobuf.Timestamp end = 6;
-  // 0 moves the lecture out of any hall (self-streamed). Server administrators only.
+  // 0 moves the lecture out of any hall (self-streamed). Server administrators set any
+  // hall; the course's other administrators only 0 or the scheduled hall.
   optional uint32 lecture_hall_id = 7;
   optional bool chat_enabled = 8;
   // Withholds the lecture from everyone but the course's administrators.
@@ -3197,6 +3198,10 @@ message CourseLectureAdmin {
   repeated LectureFileAdmin files = 21;
   repeated LectureTranscodingProgress transcoding_progresses = 22;
   repeated LectureVideoSectionAdmin video_sections = 23;
+  // The hall the lecture was created in or a server administrator moved it to, 0 and
+  // empty for none. The course's lecturers may switch between it and self-streaming.
+  uint32 scheduled_lecture_hall_id = 24;
+  string scheduled_lecture_hall_name = 25;
 }
 
 message LectureFileAdmin {
@@ -3233,7 +3238,9 @@ message UpdateLectureSeriesRequest {
   uint32 stream_id = 2;
   optional string name = 3;
   optional string description = 4;
-  // 0 moves the series out of any hall. Server administrators only.
+  // 0 moves the series out of any hall. Server administrators set any hall; the
+  // course's other administrators only 0, or the named lecture's scheduled hall, which
+  // returns every lecture of the series to its own scheduled hall.
   optional uint32 lecture_hall_id = 5;
   optional bool chat_enabled = 6;
 }

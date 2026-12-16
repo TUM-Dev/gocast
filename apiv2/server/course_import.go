@@ -190,12 +190,13 @@ func (a *API) importOneCourse(
 			eventID = uint(id)
 		}
 		streams = append(streams, model.Stream{
-			Start:            event.GetStart().AsTime(),
-			End:              event.GetEnd().AsTime(),
-			RoomName:         event.GetRoomName(),
-			LectureHallID:    lectureHall.ID,
-			StreamKey:        strings.ReplaceAll(uuid.NewV4().String(), "-", "")[:15],
-			TUMOnlineEventID: eventID,
+			Start:                  event.GetStart().AsTime(),
+			End:                    event.GetEnd().AsTime(),
+			RoomName:               event.GetRoomName(),
+			LectureHallID:          lectureHall.ID,
+			ScheduledLectureHallID: lectureHall.ID,
+			StreamKey:              strings.ReplaceAll(uuid.NewV4().String(), "-", "")[:15],
+			TUMOnlineEventID:       eventID,
 		})
 	}
 	course.Streams = streams

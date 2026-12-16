@@ -2939,7 +2939,7 @@
     "/courses/{courseId}/streams/lecture-hall": {
       "put": {
         "summary": "Move some of a course's lectures to a lecture hall.",
-        "description": "Sets the hall of every lecture named, 0 for none (self-streamed). Changes nothing unless every lecture is the course's (404) and the hall exists (400). Requires administering the course and being a server administrator.",
+        "description": "Sets the hall of every lecture named, 0 for none (self-streamed), and schedules them there. Changes nothing unless every lecture is the course's (404) and the hall exists (400). Requires administering the course and being a server administrator.",
         "operationId": "CourseService_updateLecturesLectureHall",
         "responses": {
           "200": {
@@ -2981,7 +2981,7 @@
     "/courses/{courseId}/streams/{streamId}": {
       "patch": {
         "summary": "Change one of a course's lectures.",
-        "description": "Sets the fields that are present and leaves the rest: name, description, start and end (both or neither, end after start), lecture hall (0 for none), chat and visibility. The lecture must be one of the course's. Requires administering the course; setting the lecture hall also requires being a server administrator (403 otherwise, nothing saved). Unlike v1, viewers watching at the time are not told; they see the change on reload.",
+        "description": "Sets the fields that are present and leaves the rest: name, description, start and end (both or neither, end after start), lecture hall (0 for none), chat and visibility. The lecture must be one of the course's. Requires administering the course; only a server administrator may set any lecture hall; anyone else may only set 0 (self-streamed) or the lecture's scheduled hall (403 otherwise, nothing saved). Unlike v1, viewers watching at the time are not told; they see the change on reload.",
         "operationId": "CourseService_updateLecture",
         "responses": {
           "200": {
@@ -3578,7 +3578,7 @@
       },
       "patch": {
         "summary": "Change every lecture of a lecture's series.",
-        "description": "Sets the fields that are present on every lecture of the course sharing the lecture's series, the lecture included. Answers 400 for a lecture in no series. Requires administering the course; setting the lecture hall also requires being a server administrator (403 otherwise, nothing saved).",
+        "description": "Sets the fields that are present on every lecture of the course sharing the lecture's series, the lecture included. Answers 400 for a lecture in no series. Requires administering the course; only a server administrator may set any lecture hall; anyone else may only set 0 (self-streamed) or the lecture's scheduled hall (403 otherwise, nothing saved).",
         "operationId": "CourseService_updateLectureSeries",
         "responses": {
           "200": {
@@ -6390,7 +6390,7 @@
         "lectureHallId": {
           "type": "integer",
           "format": "int64",
-          "description": "0 moves the lecture out of any hall (self-streamed). Server administrators only."
+          "description": "0 moves the lecture out of any hall (self-streamed). Server administrators set any\nhall; the course's other administrators only 0 or the scheduled hall."
         },
         "chatEnabled": {
           "type": "boolean"
@@ -6433,7 +6433,7 @@
         "lectureHallId": {
           "type": "integer",
           "format": "int64",
-          "description": "0 moves the series out of any hall. Server administrators only."
+          "description": "0 moves the series out of any hall. Server administrators set any hall; the\ncourse's other administrators only 0, or the named lecture's scheduled hall, which\nreturns every lecture of the series to its own scheduled hall."
         },
         "chatEnabled": {
           "type": "boolean"
@@ -7570,6 +7570,14 @@
             "type": "object",
             "$ref": "#/definitions/protobufLectureVideoSectionAdmin"
           }
+        },
+        "scheduledLectureHallId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "The hall the lecture was created in or a server administrator moved it to, 0 and\nempty for none. The course's lecturers may switch between it and self-streaming."
+        },
+        "scheduledLectureHallName": {
+          "type": "string"
         }
       },
       "description": "CourseLectureAdmin is a lecture as its course's administrators manage it. Unlike\nStream, it carries the stream key and no signed playlist URLs."

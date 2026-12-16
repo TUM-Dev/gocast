@@ -9498,7 +9498,8 @@ type UpdateLectureRequest struct {
 	// Both or neither; end must be after start.
 	Start *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=start,proto3" json:"start,omitempty"`
 	End   *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=end,proto3" json:"end,omitempty"`
-	// 0 moves the lecture out of any hall (self-streamed). Server administrators only.
+	// 0 moves the lecture out of any hall (self-streamed). Server administrators set any
+	// hall; the course's other administrators only 0 or the scheduled hall.
 	LectureHallId *uint32 `protobuf:"varint,7,opt,name=lecture_hall_id,json=lectureHallId,proto3,oneof" json:"lecture_hall_id,omitempty"`
 	ChatEnabled   *bool   `protobuf:"varint,8,opt,name=chat_enabled,json=chatEnabled,proto3,oneof" json:"chat_enabled,omitempty"`
 	// Withholds the lecture from everyone but the course's administrators.
@@ -11943,8 +11944,12 @@ type CourseLectureAdmin struct {
 	Files                 []*LectureFileAdmin           `protobuf:"bytes,21,rep,name=files,proto3" json:"files,omitempty"`
 	TranscodingProgresses []*LectureTranscodingProgress `protobuf:"bytes,22,rep,name=transcoding_progresses,json=transcodingProgresses,proto3" json:"transcoding_progresses,omitempty"`
 	VideoSections         []*LectureVideoSectionAdmin   `protobuf:"bytes,23,rep,name=video_sections,json=videoSections,proto3" json:"video_sections,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// The hall the lecture was created in or a server administrator moved it to, 0 and
+	// empty for none. The course's lecturers may switch between it and self-streaming.
+	ScheduledLectureHallId   uint32 `protobuf:"varint,24,opt,name=scheduled_lecture_hall_id,json=scheduledLectureHallId,proto3" json:"scheduled_lecture_hall_id,omitempty"`
+	ScheduledLectureHallName string `protobuf:"bytes,25,opt,name=scheduled_lecture_hall_name,json=scheduledLectureHallName,proto3" json:"scheduled_lecture_hall_name,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *CourseLectureAdmin) Reset() {
@@ -12129,6 +12134,20 @@ func (x *CourseLectureAdmin) GetVideoSections() []*LectureVideoSectionAdmin {
 		return x.VideoSections
 	}
 	return nil
+}
+
+func (x *CourseLectureAdmin) GetScheduledLectureHallId() uint32 {
+	if x != nil {
+		return x.ScheduledLectureHallId
+	}
+	return 0
+}
+
+func (x *CourseLectureAdmin) GetScheduledLectureHallName() string {
+	if x != nil {
+		return x.ScheduledLectureHallName
+	}
+	return ""
 }
 
 type LectureFileAdmin struct {
@@ -12356,7 +12375,9 @@ type UpdateLectureSeriesRequest struct {
 	StreamId    uint32  `protobuf:"varint,2,opt,name=stream_id,json=streamId,proto3" json:"stream_id,omitempty"`
 	Name        *string `protobuf:"bytes,3,opt,name=name,proto3,oneof" json:"name,omitempty"`
 	Description *string `protobuf:"bytes,4,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	// 0 moves the series out of any hall. Server administrators only.
+	// 0 moves the series out of any hall. Server administrators set any hall; the
+	// course's other administrators only 0, or the named lecture's scheduled hall, which
+	// returns every lecture of the series to its own scheduled hall.
 	LectureHallId *uint32 `protobuf:"varint,5,opt,name=lecture_hall_id,json=lectureHallId,proto3,oneof" json:"lecture_hall_id,omitempty"`
 	ChatEnabled   *bool   `protobuf:"varint,6,opt,name=chat_enabled,json=chatEnabled,proto3,oneof" json:"chat_enabled,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -21646,7 +21667,7 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\x1eListCourseLecturesAdminRequest\x12\x1b\n" +
 	"\tcourse_id\x18\x01 \x01(\rR\bcourseId\"[\n" +
 	"\x1fListCourseLecturesAdminResponse\x128\n" +
-	"\blectures\x18\x01 \x03(\v2\x1c.protobuf.CourseLectureAdminR\blectures\"\x93\a\n" +
+	"\blectures\x18\x01 \x03(\v2\x1c.protobuf.CourseLectureAdminR\blectures\"\x8d\b\n" +
 	"\x12CourseLectureAdmin\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x1b\n" +
 	"\tcourse_id\x18\x02 \x01(\rR\bcourseId\x12\x12\n" +
@@ -21673,7 +21694,9 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\x10duration_seconds\x18\x14 \x01(\rR\x0fdurationSeconds\x120\n" +
 	"\x05files\x18\x15 \x03(\v2\x1a.protobuf.LectureFileAdminR\x05files\x12[\n" +
 	"\x16transcoding_progresses\x18\x16 \x03(\v2$.protobuf.LectureTranscodingProgressR\x15transcodingProgresses\x12I\n" +
-	"\x0evideo_sections\x18\x17 \x03(\v2\".protobuf.LectureVideoSectionAdminR\rvideoSectionsJ\x04\b\x12\x10\x13R\bpremiere\"[\n" +
+	"\x0evideo_sections\x18\x17 \x03(\v2\".protobuf.LectureVideoSectionAdminR\rvideoSections\x129\n" +
+	"\x19scheduled_lecture_hall_id\x18\x18 \x01(\rR\x16scheduledLectureHallId\x12=\n" +
+	"\x1bscheduled_lecture_hall_name\x18\x19 \x01(\tR\x18scheduledLectureHallNameJ\x04\b\x12\x10\x13R\bpremiere\"[\n" +
 	"\x10LectureFileAdmin\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\rR\x04type\x12#\n" +
@@ -22402,7 +22425,7 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\x0fcreateFirstUser\x12 .protobuf.CreateFirstUserRequest\x1a\x16.google.protobuf.Empty\"\xf5\x01\x92A\xda\x01\n" +
 	"\x04User\x125Create the first administrator of a fresh deployment.\x1a\x9a\x01Only while the users table is empty (getFrontendConfig's isFreshInstallation); 403 afterwards. The user is a server administrator with the given password.\x82\xd3\xe4\x93\x02\x11:\x01*\"\f/users/first\x12\x8b\x02\n" +
 	"\x0fgetLoginOptions\x12\x16.google.protobuf.Empty\x1a!.protobuf.GetLoginOptionsResponse\"\xbc\x01\x92A\xa2\x01\n" +
-	"\x04User\x12\x1cGet available login methods.\x1a|Reports whether single sign-on is configured, so that a login page knows which options to offer. Requires no authentication.\x82\xd3\xe4\x93\x02\x10\x12\x0e/login-options2\x8c\xbb\x01\n" +
+	"\x04User\x12\x1cGet available login methods.\x1a|Reports whether single sign-on is configured, so that a login page knows which options to offer. Requires no authentication.\x82\xd3\xe4\x93\x02\x10\x12\x0e/login-options2\xa0\xbc\x01\n" +
 	"\rCourseService\x12\xc0\x01\n" +
 	"\x10getPublicCourses\x12!.protobuf.GetPublicCoursesRequest\x1a\".protobuf.GetPublicCoursesResponse\"e\x92AR\n" +
 	"\aCourses\x12\x13Get public courses.\x1a2Retrieves the public courses for a given semester.\x82\xd3\xe4\x93\x02\n" +
@@ -22440,17 +22463,17 @@ const file_server_apiv2_proto_rawDesc = "" +
 	"\vgetSchedule\x12\x1c.protobuf.GetScheduleRequest\x1a\x1d.protobuf.GetScheduleResponse\"\xed\x01\x92A\xd8\x01\n" +
 	"\aCourses\x12\x19Get the lecture schedule.\x1a\xb1\x01Returns the lectures overlapping [from, to) -- at most 100 days -- of the courses the caller administers, optionally only in some lecture halls. Requires the lecture permission.\x82\xd3\xe4\x93\x02\v\x12\t/schedule\x12\xa0\x02\n" +
 	"\x18listScheduleLectureHalls\x12\x16.google.protobuf.Empty\x1a*.protobuf.ListScheduleLectureHallsResponse\"\xbf\x01\x92A\x9c\x01\n" +
-	"\aCourses\x127List the lecture halls the schedule can be filtered by.\x1aXNames and IDs only; listLectureHallsAdmin has the rest. Requires the lecture permission.\x82\xd3\xe4\x93\x02\x19\x12\x17/schedule/lecture-halls\x12\xe0\x04\n" +
-	"\rupdateLecture\x12\x1e.protobuf.UpdateLectureRequest\x1a\x16.google.protobuf.Empty\"\x96\x04\x92A\xdf\x03\n" +
-	"\aCourses\x12\"Change one of a course's lectures.\x1a\xaf\x03Sets the fields that are present and leaves the rest: name, description, start and end (both or neither, end after start), lecture hall (0 for none), chat and visibility. The lecture must be one of the course's. Requires administering the course; setting the lecture hall also requires being a server administrator (403 otherwise, nothing saved). Unlike v1, viewers watching at the time are not told; they see the change on reload.\x82\xd3\xe4\x93\x02-:\x01*2(/courses/{course_id}/streams/{stream_id}\x12\x9a\x03\n" +
+	"\aCourses\x127List the lecture halls the schedule can be filtered by.\x1aXNames and IDs only; listLectureHallsAdmin has the rest. Requires the lecture permission.\x82\xd3\xe4\x93\x02\x19\x12\x17/schedule/lecture-halls\x12\x9d\x05\n" +
+	"\rupdateLecture\x12\x1e.protobuf.UpdateLectureRequest\x1a\x16.google.protobuf.Empty\"\xd3\x04\x92A\x9c\x04\n" +
+	"\aCourses\x12\"Change one of a course's lectures.\x1a\xec\x03Sets the fields that are present and leaves the rest: name, description, start and end (both or neither, end after start), lecture hall (0 for none), chat and visibility. The lecture must be one of the course's. Requires administering the course; only a server administrator may set any lecture hall; anyone else may only set 0 (self-streamed) or the lecture's scheduled hall (403 otherwise, nothing saved). Unlike v1, viewers watching at the time are not told; they see the change on reload.\x82\xd3\xe4\x93\x02-:\x01*2(/courses/{course_id}/streams/{stream_id}\x12\x9a\x03\n" +
 	"\x17listCourseLecturesAdmin\x12(.protobuf.ListCourseLecturesAdminRequest\x1a).protobuf.ListCourseLecturesAdminResponse\"\xa9\x02\x92A\xfa\x01\n" +
-	"\aCourses\x120List a course's lectures for its administrators.\x1a\xbc\x01Every lecture of the course, newest first, with what managing it needs: times, hall, series, stream key, state, files, sections and transcoding progress. Requires administering the course.\x82\xd3\xe4\x93\x02%\x12#/courses/{course_id}/lectures/admin\x12\xef\x03\n" +
-	"\x13updateLectureSeries\x12$.protobuf.UpdateLectureSeriesRequest\x1a\x16.google.protobuf.Empty\"\x99\x03\x92A\xdb\x02\n" +
-	"\aCourses\x12+Change every lecture of a lecture's series.\x1a\xa2\x02Sets the fields that are present on every lecture of the course sharing the lecture's series, the lecture included. Answers 400 for a lecture in no series. Requires administering the course; setting the lecture hall also requires being a server administrator (403 otherwise, nothing saved).\x82\xd3\xe4\x93\x024:\x01*2//courses/{course_id}/streams/{stream_id}/series\x12\xc8\x03\n" +
+	"\aCourses\x120List a course's lectures for its administrators.\x1a\xbc\x01Every lecture of the course, newest first, with what managing it needs: times, hall, series, stream key, state, files, sections and transcoding progress. Requires administering the course.\x82\xd3\xe4\x93\x02%\x12#/courses/{course_id}/lectures/admin\x12\xac\x04\n" +
+	"\x13updateLectureSeries\x12$.protobuf.UpdateLectureSeriesRequest\x1a\x16.google.protobuf.Empty\"\xd6\x03\x92A\x98\x03\n" +
+	"\aCourses\x12+Change every lecture of a lecture's series.\x1a\xdf\x02Sets the fields that are present on every lecture of the course sharing the lecture's series, the lecture included. Answers 400 for a lecture in no series. Requires administering the course; only a server administrator may set any lecture hall; anyone else may only set 0 (self-streamed) or the lecture's scheduled hall (403 otherwise, nothing saved).\x82\xd3\xe4\x93\x024:\x01*2//courses/{course_id}/streams/{stream_id}/series\x12\xc8\x03\n" +
 	"\x17updateLectureSeriesTime\x12(.protobuf.UpdateLectureSeriesTimeRequest\x1a\x16.google.protobuf.Empty\"\xea\x02\x92A\xa7\x02\n" +
-	"\aCourses\x129Move a lecture and its whole series to a new time of day.\x1a\xe0\x01Sets the lecture's start and end, then gives every other lecture of the course in its series the same time of day and duration, each on its own date. Answers 400 for a lecture in no series. Requires administering the course.\x82\xd3\xe4\x93\x029:\x01*\x1a4/courses/{course_id}/streams/{stream_id}/series/time\x12\xb6\x03\n" +
-	"\x19updateLecturesLectureHall\x12*.protobuf.UpdateLecturesLectureHallRequest\x1a\x16.google.protobuf.Empty\"\xd4\x02\x92A\x9c\x02\n" +
-	"\aCourses\x123Move some of a course's lectures to a lecture hall.\x1a\xdb\x01Sets the hall of every lecture named, 0 for none (self-streamed). Changes nothing unless every lecture is the course's (404) and the hall exists (400). Requires administering the course and being a server administrator.\x82\xd3\xe4\x93\x02.:\x01*\x1a)/courses/{course_id}/streams/lecture-hall\x12\x93\x02\n" +
+	"\aCourses\x129Move a lecture and its whole series to a new time of day.\x1a\xe0\x01Sets the lecture's start and end, then gives every other lecture of the course in its series the same time of day and duration, each on its own date. Answers 400 for a lecture in no series. Requires administering the course.\x82\xd3\xe4\x93\x029:\x01*\x1a4/courses/{course_id}/streams/{stream_id}/series/time\x12\xd0\x03\n" +
+	"\x19updateLecturesLectureHall\x12*.protobuf.UpdateLecturesLectureHallRequest\x1a\x16.google.protobuf.Empty\"\xee\x02\x92A\xb6\x02\n" +
+	"\aCourses\x123Move some of a course's lectures to a lecture hall.\x1a\xf5\x01Sets the hall of every lecture named, 0 for none (self-streamed), and schedules them there. Changes nothing unless every lecture is the course's (404) and the hall exists (400). Requires administering the course and being a server administrator.\x82\xd3\xe4\x93\x02.:\x01*\x1a)/courses/{course_id}/streams/lecture-hall\x12\x93\x02\n" +
 	"\x0edeleteLectures\x12\x1f.protobuf.DeleteLecturesRequest\x1a\x16.google.protobuf.Empty\"\xc7\x01\x92A\x95\x01\n" +
 	"\aCourses\x12#Delete some of a course's lectures.\x1aeDeletes nothing unless every lecture named is one of the course's. Requires administering the course.\x82\xd3\xe4\x93\x02(:\x01*\"#/courses/{course_id}/streams/delete\x12\xd7\x02\n" +
 	"\x13deleteLectureSeries\x12$.protobuf.DeleteLectureSeriesRequest\x1a\x16.google.protobuf.Empty\"\x81\x02\x92A\xc6\x01\n" +
