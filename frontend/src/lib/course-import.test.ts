@@ -45,6 +45,7 @@ describe("searchCourseImportSchedule", () => {
               comment: "",
               eventId: "1",
               import: true,
+              lectureHallId: 7,
             },
           ],
           contacts: [
@@ -71,6 +72,7 @@ describe("searchCourseImportSchedule", () => {
     expect(course.language).toBe("de");
     expect(course.events).toHaveLength(1);
     expect(course.events[0].roomName).toBe("MI HS1");
+    expect(course.events[0].lectureHallId).toBe(7);
     expect(course.contacts).toHaveLength(1);
     expect(course.contacts[0].mainContact).toBe(true);
   });

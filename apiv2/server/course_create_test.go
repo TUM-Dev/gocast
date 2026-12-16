@@ -33,7 +33,7 @@ func (f *fakeTUMOnline) SearchCourses(q string, limit int64) ([]search.Prefetche
 	return f.courses, f.err
 }
 
-func (f *fakeTUMOnline) SyncCourse(course model.Course) {
+func (f *fakeTUMOnline) SyncCourse(course model.Course, _ model.User) {
 	f.synced = append(f.synced, course)
 }
 

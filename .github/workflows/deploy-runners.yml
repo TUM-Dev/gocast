@@ -8,6 +8,7 @@ on:
 
 permissions:
   packages: write
+  pull-requests: read
 
 jobs:
   build:
@@ -23,6 +24,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
+      # A PR labelled deploy-preprod holds :preprod until the label comes off (deploy-preprod.yml);
+      # otherwise preprod follows releases.
+      - name: Check whether a PR holds preprod
+        id: preprod
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          held=$(gh pr list -R "$GITHUB_REPOSITORY" --label deploy-preprod --state open --json number --jq length)
+          echo "free=$([ "$held" = 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - name: Docker meta (${{ matrix.module }})
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
@@ -33,6 +44,7 @@ jobs:
             type=ref,event=pr
             type=semver,pattern={{version}}
             type=sha
+            type=raw,value=preprod,enable=${{ steps.preprod.outputs.free == 'true' }}
           flavor: |
             latest=true
             prefix=

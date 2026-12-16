@@ -22,8 +22,9 @@ import (
 // here so the tests can stand in a fake; tum.Catalog satisfies it.
 type TUMOnline interface {
 	SearchCourses(q string, limit int64) ([]search.PrefetchedCourse, error)
-	// SyncCourse starts fetching and returns; the work outlives the request.
-	SyncCourse(course model.Course)
+	// SyncCourse starts fetching and returns; the work outlives the request. creator
+	// decides whether the lectures go in their halls.
+	SyncCourse(course model.Course, creator model.User)
 }
 
 // WithTUMOnline gives the API access to TUMOnline. Without it the course search
@@ -146,7 +147,7 @@ func (a *API) CreateCourse(ctx context.Context, req *protobuf.CreateCourseReques
 	}
 
 	if a.tumOnline != nil {
-		a.tumOnline.SyncCourse(course)
+		a.tumOnline.SyncCourse(course, *user)
 	}
 
 	return &protobuf.CreateCourseResponse{CourseId: uint32(course.ID)}, nil

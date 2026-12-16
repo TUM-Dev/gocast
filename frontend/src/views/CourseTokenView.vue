@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 
+import { ApiError } from "@/lib/api";
 import {
   MISSING_TOKEN_MESSAGE,
   courseTokenErrorMessage,
@@ -11,12 +12,14 @@ import {
   tokenFromQuery,
   type CourseByToken,
 } from "@/lib/course-token";
+import { redirectToLogin } from "@/stores/auth";
 
 /**
  * The page a lecturer lands on from the mail sent when their course was imported:
  * `/edit-course?token=` to switch it on, `/edit-course/opt-out?token=` to have it
  * deleted. One view, told which by the route; the token in the link is the
- * credential, so neither needs a session.
+ * credential. Acting on it also needs a session, so the audit log names who did it; the
+ * server sends a signed-out visitor to the login page and back here before this loads.
  */
 const props = defineProps<{ mode: "opt-in" | "opt-out" }>();
 const route = useRoute();
@@ -48,6 +51,11 @@ async function confirm(): Promise<void> {
     else await optOutCourseByToken(token.value);
     done.value = true;
   } catch (err) {
+    // The session ran out while the page was open: sign in again and come back here.
+    if (err instanceof ApiError && err.isUnauthenticated) {
+      redirectToLogin();
+      return;
+    }
     error.value = courseTokenErrorMessage(err);
   } finally {
     working.value = false;
@@ -78,7 +86,7 @@ async function confirm(): Promise<void> {
         <h2 class="text-2 text-xl font-medium">Enable livestreaming and video on demand</h2>
         <p>
           After enabling streaming, your course appears in your administration tab on this website,
-          provided you sign in with the account we sent the notification email to.
+          provided you are signed in with the account we sent the notification email to.
         </p>
         <p>You can then edit the course's properties there, or leave everything as it is.</p>
         <p v-if="error" class="rounded-lg bg-danger/25 px-2 py-2 text-sm" role="alert">{{ error }}</p>

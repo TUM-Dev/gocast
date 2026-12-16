@@ -84,6 +84,7 @@ async function events(info: EventSourceFuncArg) {
     title: lecture.courseName,
     start: lecture.start,
     end: lecture.end,
+    classNames: lecture.lectureHallId === SELF_STREAMED ? ["schedule-self-stream"] : [],
     extendedProps: { lecture },
   }));
 }
@@ -122,6 +123,9 @@ function onKeydown(event: KeyboardEvent): void {
   if (event.key === "Escape" && selected.value) close();
 }
 
+// The schedule is only fetched on navigation; this keeps the live dots current.
+let refresh: ReturnType<typeof setInterval> | undefined;
+
 onMounted(async () => {
   const user = await auth.load().catch(() => null);
   if (!user) {
@@ -159,6 +163,12 @@ onMounted(async () => {
       el.title = lecture.lectureHallName
         ? `${lecture.courseName} · ${lecture.lectureHallName}`
         : lecture.courseName;
+      if (lecture.liveNow) {
+        el.title += " · Live";
+        const dot = document.createElement("span");
+        dot.className = "schedule-live-dot";
+        el.append(dot);
+      }
       const time = el.querySelector(".fc-event-time");
       if (time && lecture.lectureHallName) time.append(` · ${lecture.lectureHallName}`);
     },
@@ -166,10 +176,12 @@ onMounted(async () => {
   };
   calendar = new Calendar(calendarEl.value, options);
   calendar.render();
+  refresh = setInterval(() => calendar?.refetchEvents(), 60_000);
   window.addEventListener("keydown", onKeydown);
 });
 
 onUnmounted(() => {
+  clearInterval(refresh);
   calendar?.destroy();
   calendar = null;
   window.removeEventListener("keydown", onKeydown);
@@ -212,6 +224,10 @@ onUnmounted(() => {
           </fieldset>
         </div>
       </header>
+
+      <p class="text-4 text-xs">
+        Striped lectures are self-streamed; a red dot marks a lecture that is live.
+      </p>
 
       <p v-if="loadError" class="rounded-lg bg-danger/25 px-2 py-2 text-sm" role="alert">
         {{ loadError }}
@@ -325,6 +341,25 @@ onUnmounted(() => {
 .schedule-calendar .fc-v-event {
   background-color: #3070b3;
   cursor: pointer;
+}
+
+.schedule-calendar .fc-v-event.schedule-self-stream {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 6px,
+    rgb(255 255 255 / 0.18) 6px 12px
+  );
+}
+
+.schedule-calendar .schedule-live-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: #dc2626;
+  box-shadow: 0 0 0 1.5px #ffffff;
 }
 
 .schedule-calendar .fc-timegrid-event {

@@ -312,27 +312,6 @@ services:
     deploy:
       mode: global
 
-  campus-proxy:
-    image: ghcr.io/tum-dev/campusproxy/proxy:latest
-    networks:
-      - default
-    deploy:
-      mode: replicated
-      replicas: 2
-      labels:
-        - "traefik.enable=true"
-        - "traefik.http.routers.proxy.entrypoints=web"
-        - "traefik.http.routers.proxy.rule=Host(`campus-proxy.my.domain`)" # todo pick a url
-        - "traefik.http.routers.proxy.middlewares=webs-redirectscheme"
-        - "traefik.http.routers.proxy-service=proxy-secure"
-
-        - "traefik.http.routers.proxy-secure.entrypoints=webs"
-        - "traefik.http.routers.proxy-secure.tls=true"
-        - "traefik.http.routers.proxy-secure.tls.certresolver=liveresolver"
-        - "traefik.http.routers.proxy-secure.rule=Host(`campus-proxy.my.domain`)" # todo pick a url
-        - "traefik.http.routers.proxy-secure.service=proxy-secure"
-
-        - "traefik.http.services.proxy-secure.loadbalancer.server.port=8020"
   googleSiteVerification:
     image: nginx:latest
     volumes:
@@ -389,13 +368,11 @@ auths:
   smppassword: "password" # todo changeme
   smpuser: user # todo changeme
 campus:
-  base: https://campus.tum.de/tumonlinej/ws/webservice_v1.0 # todo changeme
-  tokens:
-    - abc123 # todo changeme
-  campusProxy: # new services use this proxy from now on
-    host: campus-proxy.my.domain # todo changeme
-    scheme: https
-  relevantOrgs: # 0 = all
+  # CAMPUSonline OAuth client; or set CAMPUS_CLIENT_ID and CAMPUS_CLIENT_SECRET instead
+  clientID: TUS1234-EXAMPLE # todo changeme
+  clientSecret: abc123 # todo changeme
+  # baseURL: https://campus.tum.de/tumonline/co # the default
+  relevantOrgs: # course search lists these and their sub-organisations; 0 = all
     - 51897 # cit
     - 30361 # studentische vertretung
     - 30290 # fachschaften

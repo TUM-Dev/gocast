@@ -55,6 +55,7 @@ function toForm(hall: LectureHall): LectureHallInput {
     camIp: hall.camIp,
     cameraIp: hall.cameraIp,
     pwrCtrlIp: hall.pwrCtrlIp,
+    campusRoomId: hall.campusRoomId,
   };
 }
 
@@ -89,7 +90,8 @@ function changed(row: Row): boolean {
     f.presIp !== h.presIp ||
     f.camIp !== h.camIp ||
     f.cameraIp !== h.cameraIp ||
-    f.pwrCtrlIp !== h.pwrCtrlIp
+    f.pwrCtrlIp !== h.pwrCtrlIp ||
+    f.campusRoomId !== h.campusRoomId
   );
 }
 
@@ -141,6 +143,7 @@ async function save(row: Row): Promise<void> {
       camIp: row.form.camIp.trim(),
       cameraIp: row.form.cameraIp.trim(),
       pwrCtrlIp: row.form.pwrCtrlIp.trim(),
+      campusRoomId: row.form.campusRoomId.trim(),
     });
     row.hall = updated;
     row.form = toForm(updated);
@@ -295,6 +298,16 @@ async function snapshotPreset(row: Row, preset: CameraPreset): Promise<void> {
                 srt
               </label>
             </div>
+          </div>
+          <div class="flex flex-col gap-1 text-sm">
+            <label :for="`lh-${row.hall.id}-campus-room`" class="text-2">Campus room ID</label>
+            <input
+              :id="`lh-${row.hall.id}-campus-room`"
+              v-model="row.form.campusRoomId"
+              type="text"
+              inputmode="numeric"
+              class="tum-live-input"
+            />
           </div>
         </div>
 

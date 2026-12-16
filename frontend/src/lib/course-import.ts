@@ -40,6 +40,7 @@ export interface CourseImportEventUI {
   comment: string;
   eventId: string;
   import: boolean;
+  lectureHallId: number;
 }
 
 export interface CourseImportContactUI {
@@ -74,6 +75,7 @@ function fromProtoCourse(course: CourseImportCourse): CourseImportCourseUI {
       comment: event.comment,
       eventId: event.eventId,
       import: event.import,
+      lectureHallId: event.lectureHallId,
     })),
     contacts: course.contacts.map((contact) => ({
       firstName: contact.firstName,
@@ -101,6 +103,7 @@ function toProtoCourse(course: CourseImportCourseUI): CourseImportCourse {
       comment: event.comment,
       eventId: event.eventId,
       import: event.import,
+      lectureHallId: event.lectureHallId,
     })),
     contacts: course.contacts.map((contact) => ({
       $typeName: "protobuf.CourseImportContact",

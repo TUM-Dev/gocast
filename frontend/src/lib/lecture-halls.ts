@@ -34,6 +34,8 @@ export interface LectureHall {
   camIp: string;
   cameraIp: string;
   pwrCtrlIp: string;
+  /** The room's ID in the campus management system; the course import searches halls with one. */
+  campusRoomId: string;
   cameraPresets: CameraPreset[];
 }
 
@@ -66,6 +68,7 @@ export interface LectureHallInput {
   camIp: string;
   cameraIp: string;
   pwrCtrlIp: string;
+  campusRoomId: string;
 }
 
 function toLectureHall(lh: LectureHallAdmin): LectureHall {
@@ -78,6 +81,7 @@ function toLectureHall(lh: LectureHallAdmin): LectureHall {
     camIp: lh.camIp,
     cameraIp: lh.cameraIp,
     pwrCtrlIp: lh.pwrCtrlIp,
+    campusRoomId: lh.campusRoomId,
     cameraPresets: lh.cameraPresets.map(toCameraPreset),
   };
 }

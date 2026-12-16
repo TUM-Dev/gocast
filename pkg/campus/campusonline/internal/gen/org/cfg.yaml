@@ -1,0 +1,8 @@
+package: org
+generate:
+  models: true
+  client: true
+output: org/org.gen.go
+output-options:
+  include-tags:
+    - Organisations Service

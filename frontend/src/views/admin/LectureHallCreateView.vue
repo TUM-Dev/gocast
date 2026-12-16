@@ -19,6 +19,7 @@ const form = reactive<LectureHallInput>({
   camIp: "",
   cameraIp: "",
   pwrCtrlIp: "",
+  campusRoomId: "",
 });
 
 const saving = ref(false);
@@ -52,6 +53,7 @@ async function submit(): Promise<void> {
       camIp: form.camIp.trim(),
       cameraIp: form.cameraIp.trim(),
       pwrCtrlIp: form.pwrCtrlIp.trim(),
+      campusRoomId: form.campusRoomId.trim(),
     });
     await router.push("/admin/lecture-halls");
   } catch (err) {
@@ -107,6 +109,20 @@ async function submit(): Promise<void> {
                 srt
               </label>
             </div>
+          </div>
+          <div class="flex flex-col gap-1 text-sm">
+            <label for="lh-form-campus-room" class="text-2">Campus room ID</label>
+            <input
+              id="lh-form-campus-room"
+              v-model="form.campusRoomId"
+              type="text"
+              inputmode="numeric"
+              placeholder="12325"
+              class="tum-live-input"
+            />
+            <p class="text-5 text-xs">
+              The room's ID in TUMonline. The course import only searches halls that have one.
+            </p>
           </div>
         </div>
 

@@ -109,6 +109,54 @@ func TestUpdateLectureHallAdmin(t *testing.T) {
 		}
 	})
 
+	t.Run("sets a campus room and keeps one that is the hall's own", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		lhMock := mock_dao.NewMockLectureHallsDao(ctrl)
+		lhMock.EXPECT().GetLectureHallByID(uint(3)).
+			Return(model.LectureHall{Model: gorm.Model{ID: 3}, Name: "FMI_HS1", CampusRoomID: "12325"}, nil).Times(1)
+		lhMock.EXPECT().GetAllLectureHalls().Return([]model.LectureHall{
+			{Model: gorm.Model{ID: 3}, Name: "FMI_HS1", CampusRoomID: "12325"},
+			{Model: gorm.Model{ID: 4}, Name: "FMI_HS2", CampusRoomID: "16238"},
+		}).Times(1)
+		lhMock.EXPECT().SaveLectureHall(gomock.Any()).Return(nil).Times(1)
+
+		api := &API{dao: dao.DaoWrapper{
+			AuditDao:        auditSink(t),
+			LectureHallsDao: lhMock}, log: slog.Default()}
+
+		resp, err := api.UpdateLectureHallAdmin(context.Background(), &protobuf.UpdateLectureHallAdminRequest{
+			Id: 3, Name: "FMI_HS1", CampusRoomId: " 12325 ",
+		})
+		if err != nil {
+			t.Fatalf("UpdateLectureHallAdmin: %v", err)
+		}
+		if resp.CampusRoomId != "12325" {
+			t.Errorf("campus room = %q, want 12325", resp.CampusRoomId)
+		}
+	})
+
+	t.Run("rejects a campus room another hall has", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		lhMock := mock_dao.NewMockLectureHallsDao(ctrl)
+		lhMock.EXPECT().GetLectureHallByID(uint(3)).
+			Return(model.LectureHall{Model: gorm.Model{ID: 3}, Name: "FMI_HS1"}, nil).Times(1)
+		lhMock.EXPECT().GetAllLectureHalls().Return([]model.LectureHall{
+			{Model: gorm.Model{ID: 4}, Name: "FMI_HS2", CampusRoomID: "16238"},
+		}).Times(1)
+		lhMock.EXPECT().SaveLectureHall(gomock.Any()).Times(0)
+
+		api := &API{dao: dao.DaoWrapper{
+			AuditDao:        auditSink(t),
+			LectureHallsDao: lhMock}, log: slog.Default()}
+
+		_, err := api.UpdateLectureHallAdmin(context.Background(), &protobuf.UpdateLectureHallAdminRequest{
+			Id: 3, Name: "FMI_HS1", CampusRoomId: "16238",
+		})
+		if status.Code(err) != codes.InvalidArgument {
+			t.Fatalf("err = %v, want InvalidArgument", err)
+		}
+	})
+
 	t.Run("404s an id nothing was seeded for", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		lhMock := mock_dao.NewMockLectureHallsDao(ctrl)

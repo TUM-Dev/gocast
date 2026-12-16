@@ -1,13 +1,14 @@
 /**
  * The two pages a lecturer reaches from the mail sent when their course is imported
  * from TUMOnline: /edit-course?token= to switch it on, /edit-course/opt-out?token= to
- * have it deleted. The token is the only credential; every call is public.
+ * have it deleted. The token is the credential; opting in or out also needs a session,
+ * so the audit log names who did it.
  */
 
 import { fromJson } from "@bufbuild/protobuf";
 
 import { CourseByTokenSchema } from "@/gen/server/apiv2_pb";
-import { ApiError, apiFetchPublic } from "./api";
+import { ApiError, apiFetch, apiFetchPublic } from "./api";
 
 export interface CourseByToken {
   id: number;
@@ -19,26 +20,22 @@ export interface CourseByToken {
   optedOut: boolean;
 }
 
-function post<T>(path: string, token: string): Promise<T> {
-  return apiFetchPublic<T>(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token }),
-  });
+function request(token: string): RequestInit {
+  return { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) };
 }
 
 export async function fetchCourseByToken(token: string): Promise<CourseByToken> {
-  const json = await post<unknown>("/courses/by-token", token);
+  const json = await apiFetchPublic<unknown>("/courses/by-token", request(token));
   const c = fromJson(CourseByTokenSchema, json as never, { ignoreUnknownFields: true });
   return { id: c.id, name: c.name, slug: c.slug, year: c.year, term: c.term, optedOut: c.optedOut };
 }
 
 export async function optInCourseByToken(token: string): Promise<void> {
-  await post<unknown>("/courses/by-token/opt-in", token);
+  await apiFetch<unknown>("/courses/by-token/opt-in", request(token));
 }
 
 export async function optOutCourseByToken(token: string): Promise<void> {
-  await post<unknown>("/courses/by-token/opt-out", token);
+  await apiFetch<unknown>("/courses/by-token/opt-out", request(token));
 }
 
 /** The token from the page's query string, "" when the link carried none. */

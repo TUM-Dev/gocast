@@ -19,7 +19,6 @@ type LectureHallsDao interface {
 
 	FindPreset(lectureHallID string, presetID string) (model.CameraPreset, error)
 	GetAllLectureHalls() []model.LectureHall
-	GetLectureHallByPartialName(name string) (model.LectureHall, error)
 	GetLectureHallByID(id uint) (model.LectureHall, error)
 	GetStreamsForLectureHallIcal(userId uint, lectureHalls []uint, all bool) ([]CalendarResult, error)
 	// GetSchedule returns the lectures overlapping [from, to) of the courses userID
@@ -84,12 +83,6 @@ func (d lectureHallsDao) GetAllLectureHalls() []model.LectureHall {
 	return lectureHalls
 }
 
-func (d lectureHallsDao) GetLectureHallByPartialName(name string) (model.LectureHall, error) {
-	var res model.LectureHall
-	err := DB.Where("full_name LIKE ?", "%"+name+"%").First(&res).Error
-	return res, err
-}
-
 func (d lectureHallsDao) GetLectureHallByID(id uint) (model.LectureHall, error) {
 	var lectureHall model.LectureHall
 	err := DB.Preload("CameraPresets").First(&lectureHall, id).Error
@@ -129,6 +122,8 @@ func (d lectureHallsDao) DeleteLectureHall(id uint) error {
 
 	DB.Delete(model.CameraPreset{}, "lecture_hall_id = ?", id)
 	DB.Exec("UPDATE streams SET lecture_hall_id = NULL WHERE lecture_hall_id = ?", id)
+	// Else a lecturer could return a lecture to the deleted hall.
+	DB.Exec("UPDATE streams SET scheduled_lecture_hall_id = NULL WHERE scheduled_lecture_hall_id = ?", id)
 	return nil
 }
 
@@ -143,6 +138,7 @@ type ScheduleEntry struct {
 	End             time.Time
 	LectureHallID   uint
 	LectureHallName string
+	LiveNow         bool
 }
 
 // GetSchedule is GetStreamsForLectureHallIcal for a window the caller chooses rather
@@ -156,7 +152,7 @@ func (d lectureHallsDao) GetSchedule(userID uint, from, to time.Time, lectureHal
 		Select("streams.id AS stream_id, courses.id AS course_id, courses.name AS course_name, "+
 			"streams.name, streams.description, streams.start, streams.end, "+
 			"IFNULL(streams.lecture_hall_id, 0) AS lecture_hall_id, "+
-			"IFNULL(lecture_halls.name, '') AS lecture_hall_name").
+			"IFNULL(lecture_halls.name, '') AS lecture_hall_name, streams.live_now").
 		Where("streams.start < ? AND streams.end > ?", to, from).
 		Where("courses.deleted_at IS NULL").
 		Where("(? = 0 OR courses.user_id = ? OR EXISTS "+

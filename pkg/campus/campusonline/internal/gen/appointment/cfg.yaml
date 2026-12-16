@@ -1,0 +1,11 @@
+package: appointment
+generate:
+  models: true
+  client: true
+output: appointment/appointment.gen.go
+output-options:
+  overlay:
+    path: overlay.yaml
+  include-operation-ids:
+    - AppointmentRestService_findAppointments
+    - AppointmentRestService_getAppointment

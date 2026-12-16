@@ -85,6 +85,13 @@ func initConfig() {
 	if host := os.Getenv("MEILIHOST"); host != "" && Cfg.Meili != nil {
 		Cfg.Meili.Host = host
 	}
+	// The campus credentials, so deployments can keep the secret out of config.yaml.
+	if id := os.Getenv("CAMPUS_CLIENT_ID"); id != "" {
+		Cfg.Campus.ClientID = id
+	}
+	if secret := os.Getenv("CAMPUS_CLIENT_SECRET"); secret != "" {
+		Cfg.Campus.ClientSecret = secret
+	}
 	if len(Cfg.AllowedReactions) > 0 {
 		logger.Debug("Allowed reactions", "reactions", Cfg.AllowedReactions)
 	} else {
@@ -105,12 +112,13 @@ type Config struct {
 		MaxOpenConns int `yaml:"maxOpenConns"`
 	} `yaml:"db"`
 	Campus struct {
-		Base        string   `yaml:"base"`
-		Tokens      []string `yaml:"tokens"`
-		CampusProxy *struct {
-			Host   string `yaml:"host"`
-			Scheme string `yaml:"scheme"`
-		} `yaml:"campusProxy"`
+		// BaseURL is the CAMPUSonline REST root; empty means TUM's.
+		BaseURL string `yaml:"baseURL"`
+		// The OAuth client credentials. CAMPUS_CLIENT_ID and CAMPUS_CLIENT_SECRET
+		// override them, so the secret need not be in a file. Without both, the campus
+		// features are off.
+		ClientID     string    `yaml:"clientID"`
+		ClientSecret string    `yaml:"clientSecret"`
 		RelevantOrgs *[]string `yaml:"relevantOrgs"`
 	} `yaml:"campus"`
 	Ldap struct {

@@ -7,8 +7,9 @@ import (
 	"testing"
 	"time"
 
-	campusonline "github.com/RBG-TUM/CAMPUSOnline"
 	"go.uber.org/mock/gomock"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"gorm.io/gorm"
 
@@ -16,35 +17,21 @@ import (
 	"github.com/TUM-Dev/gocast/dao"
 	"github.com/TUM-Dev/gocast/mock_dao"
 	"github.com/TUM-Dev/gocast/model"
+	"github.com/TUM-Dev/gocast/pkg/campus"
+	"github.com/TUM-Dev/gocast/pkg/campus/campussync"
 )
 
-// fakeCampusScheduleClient is a hand-rolled double for campusScheduleClient: the real
-// implementation talks to TUMonline over HTTP, so tests substitute this instead of
-// reaching for gomock over an interface with only two methods.
-type fakeCampusScheduleClient struct {
-	xCalResult campusonline.ICalendar
-	xCalErr    error
+// fakeCourseImporter stands in for campussync.Service, which reaches TUMonline.
+type fakeCourseImporter struct {
+	courses []campussync.ImportCourse
+	err     error
 
-	enrichResult []campusonline.Course
-	enrichErr    error
+	gotDepartment string
 }
 
-func (f *fakeCampusScheduleClient) GetXCalOrg(_ time.Time, _ time.Time, _ int) (campusonline.ICalendar, error) {
-	return f.xCalResult, f.xCalErr
-}
-
-func (f *fakeCampusScheduleClient) EnrichCourse(_ []campusonline.Course) ([]campusonline.Course, error) {
-	return f.enrichResult, f.enrichErr
-}
-
-// withCampusScheduleClient swaps newCampusScheduleClient for the duration of a test
-// and restores it afterwards, so tests cannot bleed into each other or, worse, into a
-// real TUMonline request from a test run without a configured token.
-func withCampusScheduleClient(t *testing.T, client campusScheduleClient, err error) {
-	t.Helper()
-	original := newCampusScheduleClient
-	newCampusScheduleClient = func() (campusScheduleClient, error) { return client, err }
-	t.Cleanup(func() { newCampusScheduleClient = original })
+func (f *fakeCourseImporter) ImportCandidates(_ context.Context, _, _ time.Time, departmentID string) ([]campussync.ImportCourse, error) {
+	f.gotDepartment = departmentID
+	return f.courses, f.err
 }
 
 func TestSearchCourseImportSchedule(t *testing.T) {
@@ -52,7 +39,7 @@ func TestSearchCourseImportSchedule(t *testing.T) {
 	to := timestamppb.New(time.Date(2025, 10, 8, 0, 0, 0, 0, time.UTC))
 
 	t.Run("rejects a request missing the date range", func(t *testing.T) {
-		api := &API{log: slog.Default()}
+		api := &API{log: slog.Default(), courseImporter: &fakeCourseImporter{}}
 
 		_, err := api.SearchCourseImportSchedule(context.Background(), &protobuf.CourseImportSearchRequest{DepartmentId: 53598})
 		if err == nil {
@@ -61,7 +48,7 @@ func TestSearchCourseImportSchedule(t *testing.T) {
 	})
 
 	t.Run("rejects a request missing the department", func(t *testing.T) {
-		api := &API{log: slog.Default()}
+		api := &API{log: slog.Default(), courseImporter: &fakeCourseImporter{}}
 
 		_, err := api.SearchCourseImportSchedule(context.Background(), &protobuf.CourseImportSearchRequest{From: from, To: to})
 		if err == nil {
@@ -69,11 +56,10 @@ func TestSearchCourseImportSchedule(t *testing.T) {
 		}
 	})
 
-	t.Run("surfaces a TUMonline schedule fetch failure instead of returning an empty page", func(t *testing.T) {
+	t.Run("surfaces a TUMonline failure instead of returning an empty page", func(t *testing.T) {
 		// The v1 handler this replaces logged this error and returned, leaving the
 		// caller waiting on a response that never came. That bug is what this guards.
-		withCampusScheduleClient(t, &fakeCampusScheduleClient{xCalErr: errors.New("TUMonline is down")}, nil)
-		api := &API{log: slog.Default()}
+		api := &API{log: slog.Default(), courseImporter: &fakeCourseImporter{err: errors.New("TUMonline is down")}}
 
 		_, err := api.SearchCourseImportSchedule(context.Background(), &protobuf.CourseImportSearchRequest{
 			From: from, To: to, DepartmentId: 53598,
@@ -83,51 +69,39 @@ func TestSearchCourseImportSchedule(t *testing.T) {
 		}
 	})
 
-	t.Run("surfaces a course enrichment failure", func(t *testing.T) {
-		withCampusScheduleClient(t, &fakeCampusScheduleClient{enrichErr: errors.New("contacts API is down")}, nil)
+	t.Run("answers 503 without a configured campus", func(t *testing.T) {
 		api := &API{log: slog.Default()}
 
 		_, err := api.SearchCourseImportSchedule(context.Background(), &protobuf.CourseImportSearchRequest{
 			From: from, To: to, DepartmentId: 53598,
 		})
-		if err == nil {
-			t.Fatal("a failed enrichment call was not reported as an error")
+		if status.Code(err) != codes.Unavailable {
+			t.Fatalf("err = %v, want Unavailable", err)
 		}
 	})
 
-	t.Run("surfaces a client construction failure, such as a missing campus token", func(t *testing.T) {
-		withCampusScheduleClient(t, nil, errors.New("no campus token configured"))
-		api := &API{log: slog.Default()}
-
-		_, err := api.SearchCourseImportSchedule(context.Background(), &protobuf.CourseImportSearchRequest{
-			From: from, To: to, DepartmentId: 53598,
-		})
-		if err == nil {
-			t.Fatal("a client construction failure was not reported as an error")
-		}
-	})
-
-	t.Run("returns the enriched courses found in the schedule", func(t *testing.T) {
-		withCampusScheduleClient(t, &fakeCampusScheduleClient{
-			enrichResult: []campusonline.Course{
-				{
-					Title: "Grundlagen", Slug: "GDB", CourseID: 42, Language: "de",
-					Events: []campusonline.Event{
-						{RoomName: "MI HS1", Start: time.Now(), End: time.Now().Add(time.Hour), EventID: "1"},
-					},
-					Contacts: []campusonline.ContactPerson{
-						{FirstName: "Ada", LastName: "Lovelace", Email: "ada@example.com", MainContact: true},
-					},
-				},
-			},
-		}, nil)
-		api := &API{log: slog.Default()}
+	t.Run("returns the courses found in the schedule", func(t *testing.T) {
+		importer := &fakeCourseImporter{courses: []campussync.ImportCourse{{
+			Course: campus.Course{ID: "42", Title: "Grundlagen", Language: "de"},
+			Events: []campussync.ImportEvent{{
+				Event: campus.Event{ID: "1", Start: time.Now(), End: time.Now().Add(time.Hour)},
+				Hall:  model.LectureHall{Model: gorm.Model{ID: 7}, FullName: "MI HS1"},
+			}},
+			Contacts: []campus.Contact{{
+				Person: campus.Person{GivenName: "Ada", Surname: "Lovelace", Email: "ada@example.com"},
+				Main:   true,
+			}},
+		}}}
+		api := &API{log: slog.Default(), courseImporter: importer}
 
 		resp, err := api.SearchCourseImportSchedule(context.Background(), &protobuf.CourseImportSearchRequest{
 			From: from, To: to, DepartmentId: 53598,
 		})
 		if err != nil {
 			t.Fatalf("SearchCourseImportSchedule: %v", err)
+		}
+		if importer.gotDepartment != "53598" {
+			t.Errorf("department = %q, want 53598", importer.gotDepartment)
 		}
 		if len(resp.GetCourses()) != 1 {
 			t.Fatalf("got %d courses, want 1", len(resp.GetCourses()))
@@ -143,7 +117,13 @@ func TestSearchCourseImportSchedule(t *testing.T) {
 			t.Errorf("slug = %q, want the course id %q", course.GetSlug(), "42")
 		}
 		if len(course.GetEvents()) != 1 || len(course.GetContacts()) != 1 {
-			t.Errorf("events/contacts were not carried over: %+v", course)
+			t.Fatalf("events/contacts were not carried over: %+v", course)
+		}
+		if ev := course.GetEvents()[0]; ev.GetRoomName() != "MI HS1" || ev.GetLectureHallId() != 7 {
+			t.Errorf("event = %+v, want the hall's full name and id", ev)
+		}
+		if c := course.GetContacts()[0]; c.GetFirstName() != "Ada" || !c.GetMainContact() {
+			t.Errorf("contact = %+v", c)
 		}
 	})
 }
@@ -223,16 +203,18 @@ func TestImportCourseImportCourses(t *testing.T) {
 		}
 	})
 
-	t.Run("does not create a stream for a room TUMonline reports that we have no lecture hall for", func(t *testing.T) {
+	t.Run("creates each stream in the hall the event names, and none for an unknown hall", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		lectureHallMock := mock_dao.NewMockLectureHallsDao(ctrl)
-		lectureHallMock.EXPECT().GetLectureHallByPartialName("Unknown Room").
-			Return(model.LectureHall{}, errors.New("not found")).Times(1)
+		lectureHallMock.EXPECT().GetLectureHallByID(uint(7)).
+			Return(model.LectureHall{Model: gorm.Model{ID: 7}}, nil).Times(1)
+		lectureHallMock.EXPECT().GetLectureHallByID(uint(99)).
+			Return(model.LectureHall{}, gorm.ErrRecordNotFound).Times(1)
 		coursesMock := mock_dao.NewMockCoursesDao(ctrl)
 		coursesMock.EXPECT().CreateCourse(gomock.Any(), gomock.Any(), gomock.Any()).
 			DoAndReturn(func(_ context.Context, c *model.Course, _ bool) error {
-				if len(c.Streams) != 0 {
-					t.Errorf("a stream was created for an unresolvable room: %+v", c.Streams)
+				if len(c.Streams) != 1 || c.Streams[0].LectureHallID != 7 || c.Streams[0].RoomName != "MI HS1" {
+					t.Errorf("want one stream in hall 7, got %+v", c.Streams)
 				}
 				return nil
 			}).Times(1)
@@ -245,7 +227,10 @@ func TestImportCourseImportCourses(t *testing.T) {
 			Year: 2025, Term: "W",
 			Courses: []*protobuf.CourseImportCourse{{
 				Title: "Course", Slug: "course", Import: true,
-				Events: []*protobuf.CourseImportEvent{{RoomName: "Unknown Room", Import: true}},
+				Events: []*protobuf.CourseImportEvent{
+					{RoomName: "MI HS1", LectureHallId: 7, Import: true},
+					{RoomName: "Gone", LectureHallId: 99, Import: true},
+				},
 			}},
 		})
 		if err != nil {

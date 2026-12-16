@@ -42,6 +42,9 @@ func newMigrator() *migrator {
 			migrations.Migrate202610250(),
 			migrations.Migrate202610300(),
 			migrations.Migrate202610310(),
+			migrations.Migrate202611150(),
+			migrations.Migrate202612070(),
+			migrations.Migrate202612160(),
 		},
 	}
 }

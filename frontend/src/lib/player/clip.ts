@@ -103,7 +103,11 @@ export function installClip(player: PlayerLike, clip: Clip): ClipHandle {
     reachedEnd = false;
     return raw.currentTime(start + (Number.isFinite(len) ? Math.min(wanted, len) : wanted));
   };
-  target.buffered = () => shift(raw.buffered());
+  target.buffered = () => {
+    const ranges = shift(raw.buffered());
+    // Video.js always reads the last range in bufferedEnd(), even before data arrives.
+    return ranges.length ? ranges : timeRanges([0, 0]);
+  };
   target.seekable = () => shift(raw.seekable());
   target.ended = () => reachedEnd || raw.ended();
 

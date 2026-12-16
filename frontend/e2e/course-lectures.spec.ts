@@ -138,7 +138,8 @@ test.describe("the course lectures page", () => {
 
 /**
  * Lecture halls are shared across courses, so only server administrators move
- * lectures between them. The fixture's lectures in a hall are all in HS001, ID 1;
+ * lectures between them; lecturers may only switch a lecture between its scheduled
+ * hall and self-streaming. The fixture's lectures in a hall are all in HS001, ID 1;
  * every test that moves one puts it back there in a finally.
  */
 test.describe("changing a lecture's hall", () => {
@@ -162,30 +163,38 @@ test.describe("changing a lecture's hall", () => {
     return ids.map((id) => listed.find((l) => l.id === id)?.lectureHallId ?? 0);
   }
 
-  test("is refused to a lecturer by the API", async ({ playwright }) => {
+  test("lets a lecturer only switch between the scheduled hall and self-streaming by the API", async ({
+    playwright,
+  }) => {
     const prof1 = await apiAs(playwright, users.prof1);
+    const admin = await apiAs(playwright, users.admin);
     const [id] = await idsOf(prof1, [moved[0]]);
+    const setHall = (lectureHallId: number) =>
+      prof1.patch(`/api/v2/courses/1/streams/${id}`, { data: { lectureHallId } });
 
-    expect((await prof1.patch(`/api/v2/courses/1/streams/${id}`, { data: { lectureHallId: 0 } })).status()).toBe(
-      403,
-    );
-    expect(
-      (await prof1.put("/api/v2/courses/1/streams/lecture-hall", { data: { streamIds: [id], lectureHallId: 0 } }))
-        .status(),
-    ).toBe(403);
-    // Everything else still saves for them.
-    expect((await prof1.patch(`/api/v2/courses/1/streams/${id}`, { data: { name: moved[0] } })).status()).toBe(200);
+    try {
+      expect((await setHall(HS001 + 1)).status()).toBe(403);
+      expect(
+        (await prof1.put("/api/v2/courses/1/streams/lecture-hall", { data: { streamIds: [id], lectureHallId: 0 } }))
+          .status(),
+      ).toBe(403);
+      expect(await hallsOf(prof1, [id])).toEqual([HS001]);
 
-    expect(await hallsOf(prof1, [id])).toEqual([HS001]);
+      expect((await setHall(0)).status()).toBe(200);
+      expect(await hallsOf(prof1, [id])).toEqual([0]);
+      expect((await setHall(HS001)).status()).toBe(200);
+      expect(await hallsOf(prof1, [id])).toEqual([HS001]);
+    } finally {
+      await admin.patch(`/api/v2/courses/1/streams/${id}`, { data: { lectureHallId: HS001 } });
+    }
   });
 
-  test("is not offered to a lecturer on the page", async ({ page }) => {
+  test("offers a lecturer only the scheduled hall and self-streaming on the page", async ({ page }) => {
     await login(page, users.prof1, page1);
 
     const target = card(page, moved[0]);
     await target.getByRole("button", { name: "Edit" }).click();
-    await expect(target.getByText("Streamed from")).toBeVisible();
-    await expect(target.locator("select")).toHaveCount(1); // the copy target only
+    await expect(target.getByLabel("Streamed from").locator("option")).toHaveText(["None (self-streamed)", "HS001"]);
     await expect(page.getByLabel("Move selected to")).toHaveCount(0);
   });
 

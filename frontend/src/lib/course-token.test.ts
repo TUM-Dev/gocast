@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError } from "./api";
+import { ApiError, clearToken } from "./api";
 import {
   MISSING_TOKEN_MESSAGE,
   courseTokenErrorMessage,
@@ -35,13 +35,27 @@ describe("fetchCourseByToken", () => {
 });
 
 describe("opting in and out", () => {
-  it("post to their own paths", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(jsonResponse(200, {})));
+  beforeEach(() => clearToken());
+
+  it("post to their own paths, signed, so the audit log names who did it", async () => {
+    // A session exists: the token endpoint mints one, and every other call succeeds.
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation((url) =>
+        Promise.resolve(
+          String(url).endsWith("/auth/token")
+            ? jsonResponse(200, { access_token: "t", expires_in: 900 })
+            : jsonResponse(200, {}),
+        ),
+      );
     await optInCourseByToken("secret");
     await optOutCourseByToken("secret");
 
-    expect(String(fetchMock.mock.calls[0][0])).toContain("/courses/by-token/opt-in");
-    expect(String(fetchMock.mock.calls[1][0])).toContain("/courses/by-token/opt-out");
+    for (const path of ["/courses/by-token/opt-in", "/courses/by-token/opt-out"]) {
+      const [, init] = fetchMock.mock.calls.find(([url]) => String(url).endsWith(path))!;
+      expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer t");
+      expect(JSON.parse(String(init?.body))).toEqual({ token: "secret" });
+    }
   });
 });
 

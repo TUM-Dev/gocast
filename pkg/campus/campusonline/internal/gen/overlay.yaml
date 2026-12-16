@@ -1,0 +1,12 @@
+# CAMPUSonline sends LocalDateTime without an offset, in the university's time zone.
+# time.Time would reject it, so it decodes into a wall-clock type the adapter places.
+overlay: 1.0.0
+info:
+  title: CAMPUSonline local date-times
+  version: 1.0.0
+actions:
+  - target: $.components.schemas.LocalDateTime
+    update:
+      x-go-type: localtime.LocalDateTime
+      x-go-type-import:
+        path: github.com/TUM-Dev/gocast/pkg/campus/campusonline/internal/localtime

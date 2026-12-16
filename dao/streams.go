@@ -38,6 +38,7 @@ type StreamsDao interface {
 
 	SetLectureHall(streamIDs []uint, lectureHallID uint) error
 	UnsetLectureHall(streamIDs []uint) error
+	AssignLectureHall(streamIDs []uint, lectureHallID uint) error
 	UpdateStream(stream model.Stream) error
 	SaveRunnerJobForStream(streamID uint, version model.StreamVersion, runnerHostname, jobID string) error
 	GetRunnerJobsForStream(streamID uint) ([]model.StreamRunnerJob, error)
@@ -70,6 +71,13 @@ type StreamsDao interface {
 	// SetThumbInterval stores the seconds between two frames of the stream's sprites. It
 	// writes that one column, like SetDuration.
 	SetThumbInterval(streamID uint, seconds uint32) error
+	// SetVOD points one version of the stream at its VOD and marks the stream a recording.
+	// If it is the stream's first VOD and vodPrivate is set, the stream becomes private; it
+	// never becomes public. It writes those columns only, and decides in the same
+	// statement: the versions' VODs are reported concurrently, and acting on a copy read
+	// before would put back what another one has just written. It returns
+	// gorm.ErrRecordNotFound for a stream that is gone.
+	SetVOD(streamID uint, version model.StreamVersion, url string, vodPrivate bool) error
 
 	DeleteStream(streamID string)
 	// RemoveStream is DeleteStream that reports a failure, for callers that audit the delete.
@@ -84,6 +92,7 @@ type StreamsDao interface {
 	UpdateCourseLectureSeries(courseID uint, seriesIdentifier string, update LectureSeriesUpdate) error
 	UpdateCourseLectureSeriesTime(courseID, streamID uint, seriesIdentifier string, start, end time.Time) error
 	DeleteCourseLectureSeries(courseID uint, seriesIdentifier string) error
+	GetCourseLectureSeries(courseID uint, seriesIdentifier string) ([]model.Stream, error)
 }
 
 // LectureSeriesUpdate is what UpdateCourseLectureSeries sets; nil fields are left.
@@ -91,8 +100,11 @@ type LectureSeriesUpdate struct {
 	Name        *string
 	Description *string
 	ChatEnabled *bool
-	// 0 moves the series out of any hall.
+	// 0 moves the series out of any hall. It also becomes the series' scheduled hall.
 	LectureHallID *uint
+	// SelfStreamed true moves the series out of its halls, false back into the halls
+	// its lectures are scheduled in. Each lecture's scheduled hall stays as it is.
+	SelfStreamed *bool
 }
 
 type streamsDao struct {
@@ -144,32 +156,25 @@ func (d streamsDao) UpdateTranscodingProgress(v model.StreamVersion, streamId ui
 		Update("progress", progress).Error
 }
 
-// AddVodView Adds a stat entry to the database or increases the one existing for this hour
+// AddVodView counts a VoD view in the stream's stat row for the current hour.
 func (d streamsDao) AddVodView(id string) error {
 	intId, err := strconv.Atoi(id)
 	if err != nil {
 		return err
 	}
-	err = DB.Transaction(func(tx *gorm.DB) error {
-		t := time.Now()
-		tFrom := time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), 0, 0, 0, time.Local)
-		tUntil := tFrom.Add(time.Hour)
-		var stat *model.Stat
-		err := DB.First(&stat, "live = 0 AND time BETWEEN ? and ?", tFrom, tUntil).Error
-		if err != nil { // first view this hour, create
-			stat := model.Stat{
-				Time:     tFrom,
-				StreamID: uint(intId),
-				Viewers:  1,
-				Live:     false,
-			}
-			err = tx.Create(&stat).Error
-			return err
-		}
-		stat.Viewers++
-		return tx.Save(&stat).Error
-	})
-	return err
+	t := time.Now()
+	hour := time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), 0, 0, 0, time.Local)
+	// The increment happens in SQL: reading the row and saving viewers+1 lost every
+	// view that ended while another was being counted.
+	res := DB.Model(&model.Stat{}).
+		Where("stream_id = ? AND live = ? AND time = ?", intId, false, hour).
+		Update("viewers", gorm.Expr("viewers + 1"))
+	if res.Error != nil || res.RowsAffected > 0 {
+		return res.Error
+	}
+	// Two first views racing here leave two rows for the hour. That is fine: every
+	// reader sums VoD rows.
+	return DB.Create(&model.Stat{Time: hour, StreamID: uint(intId), Viewers: 1, Live: false}).Error
 }
 
 func (d streamsDao) GetStreamByKey(ctx context.Context, key string) (stream model.Stream, err error) {
@@ -281,6 +286,14 @@ func (d streamsDao) UpdateCourseLectureSeries(courseID uint, seriesIdentifier st
 		} else {
 			fields["lecture_hall_id"] = *update.LectureHallID
 		}
+		fields["scheduled_lecture_hall_id"] = fields["lecture_hall_id"]
+	}
+	if update.SelfStreamed != nil {
+		if *update.SelfStreamed {
+			fields["lecture_hall_id"] = nil
+		} else {
+			fields["lecture_hall_id"] = gorm.Expr("scheduled_lecture_hall_id")
+		}
 	}
 	if len(fields) == 0 {
 		return nil
@@ -328,6 +341,13 @@ func (d streamsDao) DeleteCourseLectureSeries(courseID uint, seriesIdentifier st
 	defer Cache.Clear()
 	return DB.Where("course_id = ? AND series_identifier = ?", courseID, seriesIdentifier).
 		Delete(&model.Stream{}).Error
+}
+
+// GetCourseLectureSeries returns the streams of the course that belong to the series.
+func (d streamsDao) GetCourseLectureSeries(courseID uint, seriesIdentifier string) ([]model.Stream, error) {
+	var res []model.Stream
+	err := DB.Where("course_id = ? AND series_identifier = ?", courseID, seriesIdentifier).Find(&res).Error
+	return res, err
 }
 
 // GetAllStreams returns all streams of the tumlive
@@ -559,6 +579,19 @@ func (d streamsDao) UnsetLectureHall(streamIDs []uint) error {
 	return DB.Model(&model.Stream{}).Where("id IN ?", streamIDs).Update("lecture_hall_id", nil).Error
 }
 
+// AssignLectureHall puts the streams in lectureHallID, 0 for none, and makes it the
+// hall they are scheduled in, which their lecturers can switch back to after
+// self-streaming.
+func (d streamsDao) AssignLectureHall(streamIDs []uint, lectureHallID uint) error {
+	defer Cache.Clear()
+	var hall any
+	if lectureHallID != 0 {
+		hall = lectureHallID
+	}
+	return DB.Model(&model.Stream{}).Where("id IN ?", streamIDs).
+		Updates(map[string]any{"lecture_hall_id": hall, "scheduled_lecture_hall_id": hall}).Error
+}
+
 func (d streamsDao) UpdateStream(stream model.Stream) error {
 	defer Cache.Clear()
 	err := DB.Model(&stream).Updates(map[string]interface{}{
@@ -706,6 +739,39 @@ func (d streamsDao) SetDuration(streamID uint, seconds uint32) error {
 func (d streamsDao) SetThumbInterval(streamID uint, seconds uint32) error {
 	defer Cache.Clear()
 	return DB.Model(&model.Stream{}).Where("id = ?", streamID).Update("thumb_interval", seconds).Error
+}
+
+func (d streamsDao) SetVOD(streamID uint, version model.StreamVersion, url string, vodPrivate bool) error {
+	column, ok := map[model.StreamVersion]string{
+		model.COMB: "playlist_url",
+		model.CAM:  "playlist_url_cam",
+		model.PRES: "playlist_url_pres",
+	}[version]
+	if !ok {
+		return fmt.Errorf("unknown stream version %q", version)
+	}
+	defer Cache.Clear()
+	// private comes first: MySQL evaluates assignments left to right, so after
+	// recording's it would see the new value and no VOD would count as the first.
+	// recording may be NULL, which would make private NULL, and that column is NOT NULL.
+	res := DB.Exec("UPDATE streams SET private = private OR (NOT COALESCE(recording, FALSE) AND ?), recording = TRUE, "+column+" = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
+		vodPrivate, url, time.Now(), streamID)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected > 0 {
+		return nil
+	}
+	// MySQL counts changed rows, not matched ones: a VOD saved again within the
+	// millisecond of updated_at changes nothing, yet the stream is there.
+	var found int64
+	if err := DB.Model(&model.Stream{}).Where("id = ?", streamID).Count(&found).Error; err != nil {
+		return err
+	}
+	if found == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }
 
 func (d streamsDao) SaveStream(vod *model.Stream) error {

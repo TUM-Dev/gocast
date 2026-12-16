@@ -5,7 +5,8 @@ import { users } from "./seed";
 
 /**
  * The v2 RPCs behind the search, course-token, set-password and onboarding pages.
- * All serve anonymous callers; what they refuse is the interesting part here, since
+ * All serve anonymous callers, except opting a course in or out by token, which also
+ * needs a session; what they refuse is the interesting part here, since
  * the dev stack has no Meilisearch, the fixture's courses carry no token, no reset
  * key is outstanding, and users exist. Nothing below changes the fixture.
  */
@@ -37,9 +38,20 @@ test.describe("the search API", () => {
 test.describe("the course token API", () => {
   test("answers 404 for a token no course has, and 400 for none", async ({ playwright }) => {
     const anonymous = await apiAs(playwright);
-    for (const path of ["/api/v2/courses/by-token", "/api/v2/courses/by-token/opt-in", "/api/v2/courses/by-token/opt-out"]) {
-      expect((await anonymous.post(path, { data: { token: "not-a-token" } })).status()).toBe(404);
-      expect((await anonymous.post(path, { data: { token: "" } })).status()).toBe(400);
+    expect((await anonymous.post("/api/v2/courses/by-token", { data: { token: "not-a-token" } })).status()).toBe(404);
+    expect((await anonymous.post("/api/v2/courses/by-token", { data: { token: "" } })).status()).toBe(400);
+
+    const prof1 = await apiAs(playwright, users.prof1);
+    for (const path of ["/api/v2/courses/by-token/opt-in", "/api/v2/courses/by-token/opt-out"]) {
+      expect((await prof1.post(path, { data: { token: "not-a-token" } })).status()).toBe(404);
+      expect((await prof1.post(path, { data: { token: "" } })).status()).toBe(400);
+    }
+  });
+
+  test("refuses to opt a course in or out without a session", async ({ playwright }) => {
+    const anonymous = await apiAs(playwright);
+    for (const path of ["/api/v2/courses/by-token/opt-in", "/api/v2/courses/by-token/opt-out"]) {
+      expect((await anonymous.post(path, { data: { token: "not-a-token" } })).status()).toBe(401);
     }
   });
 });

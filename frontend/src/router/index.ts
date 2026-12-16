@@ -237,19 +237,20 @@ const routes: RouteRecordRaw[] = [
   },
   {
     // The links mailed to a lecturer when their course is imported; the token in the
-    // query string is the credential. Two paths, one view.
+    // query string is the credential, and the server only serves them to a signed-in
+    // visitor so the audit log names who acted. Two paths, one view.
     path: "/edit-course",
     name: "course-opt-in",
     component: () => import("@/views/CourseTokenView.vue"),
     props: { mode: "opt-in" },
-    meta: { minimalHeader: true, footer: true, anonymous: true },
+    meta: { minimalHeader: true, footer: true },
   },
   {
     path: "/edit-course/opt-out",
     name: "course-opt-out",
     component: () => import("@/views/CourseTokenView.vue"),
     props: { mode: "opt-out" },
-    meta: { minimalHeader: true, footer: true, anonymous: true },
+    meta: { minimalHeader: true, footer: true },
   },
   {
     // The watch page. `:version` is the layout (COMB, PRES, CAM or SPLIT). Anonymous

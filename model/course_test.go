@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"gorm.io/gorm"
@@ -143,5 +144,36 @@ func TestUniqueCourses(t *testing.T) {
 	}
 	if got := UniqueCourses(nil); got == nil || len(got) != 0 {
 		t.Errorf("UniqueCourses(nil) = %#v, want an empty non-nil slice", got)
+	}
+}
+
+func TestGetNextLecture(t *testing.T) {
+	now := time.Now()
+	earliest := Stream{Model: gorm.Model{ID: 1}, Start: now.Add(2 * time.Hour), End: now.Add(3 * time.Hour)}
+	later := Stream{Model: gorm.Model{ID: 2}, Start: now.Add(4 * time.Hour), End: now.Add(5 * time.Hour)}
+	live := Stream{Model: gorm.Model{ID: 3}, Start: now.Add(time.Hour), End: now.Add(2 * time.Hour), LiveNow: true}
+	expired := Stream{Model: gorm.Model{ID: 4}, Start: now.Add(-2 * time.Hour), End: now.Add(-time.Hour)}
+	endedEarly := Stream{Model: gorm.Model{ID: 5}, Start: now.Add(-time.Hour), End: now.Add(time.Hour), Ended: true}
+	private := Stream{Model: gorm.Model{ID: 6}, Start: now.Add(time.Hour), End: now.Add(2 * time.Hour), Private: true}
+
+	tests := []struct {
+		name    string
+		streams []Stream
+		want    uint
+	}{
+		{"earliest upcoming", []Stream{later, earliest}, earliest.ID},
+		{"skips live", []Stream{later, live}, later.ID},
+		{"skips expired", []Stream{later, expired}, later.ID},
+		{"skips ended before its scheduled end", []Stream{later, endedEarly}, later.ID},
+		{"skips private for anonymous users", []Stream{later, private}, later.ID},
+		{"none left", []Stream{live, expired, endedEarly}, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			course := Course{Streams: tt.streams}
+			if got := course.GetNextLecture(nil).ID; got != tt.want {
+				t.Errorf("GetNextLecture(nil).ID = %d, want %d", got, tt.want)
+			}
+		})
 	}
 }

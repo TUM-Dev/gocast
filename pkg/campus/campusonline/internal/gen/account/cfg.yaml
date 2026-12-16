@@ -1,0 +1,8 @@
+package: account
+generate:
+  models: true
+  client: true
+output: account/account.gen.go
+output-options:
+  include-operation-ids:
+    - UsersRestService_getUsers

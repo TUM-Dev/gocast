@@ -19,6 +19,7 @@ export interface ScheduledLecture {
   /** 0 for a lecture in no hall, i.e. self-streamed. */
   lectureHallId: number;
   lectureHallName: string;
+  liveNow: boolean;
 }
 
 export interface ScheduleLectureHall {
@@ -57,6 +58,7 @@ export async function fetchSchedule(
     end: l.end ? timestampDate(l.end) : new Date(0),
     lectureHallId: l.lectureHallId,
     lectureHallName: l.lectureHallName,
+    liveNow: l.liveNow,
   }));
 }
 

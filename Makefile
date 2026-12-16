@@ -26,7 +26,7 @@ go_dependencies:
 
 .PHONY: bundle
 bundle:
-	go build -o main -ldflags="-X 'main.VersionTag=$(VERSION)'" cmd/tumlive/main.go
+	go build -o main -ldflags="-X 'main.VersionTag=$(VERSION)'" ./cmd/tumlive
 
 .PHONY: clean
 clean:
@@ -43,7 +43,7 @@ mocks:
 
 .PHONY: run
 run:
-	go run cmd/tumlive/main.go
+	go run ./cmd/tumlive
 
 .PHONY: test
 test:

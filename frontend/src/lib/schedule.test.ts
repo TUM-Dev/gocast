@@ -66,6 +66,7 @@ describe("fetchSchedule", () => {
           name: "VL 5",
           start: "2026-10-05T21:45:00Z",
           end: "2026-10-05T21:59:00Z",
+          liveNow: true,
         },
       ],
     });
@@ -76,6 +77,7 @@ describe("fetchSchedule", () => {
     expect(lecture.start.toISOString()).toBe("2026-10-05T21:45:00.000Z");
     expect(lecture.lectureHallId).toBe(0);
     expect(lecture.lectureHallName).toBe("");
+    expect(lecture.liveNow).toBe(true);
     expect(lecture.description).toBe("");
   });
 });

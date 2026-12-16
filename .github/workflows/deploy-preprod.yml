@@ -1,0 +1,182 @@
+name: Deploy PR to preprod
+
+# The deploy-preprod label on a PR builds its server and runner images and points :preprod at
+# them. shepherd-test on the swarm rolls tumlive-test and runner-test onto a moved :preprod within
+# 5 minutes (see TUM-Live-Ansible). Removing the label or closing the PR points :preprod back at
+# :latest. There is one preprod, so labelling a PR takes the label off the one that held it.
+#
+# pull_request_target, not pull_request: under pull_request a PR from a fork gets no token that
+# can push packages. The price is that this builds untrusted code with a write token, so:
+# - only a label set by a maintainer or admin deploys. Preprod writes into prod's recordings.
+# - it runs on `labeled`, never on `synchronize`. Commits pushed after the label are not
+#   deployed until a maintainer labels again, so nobody deploys code no maintainer has seen.
+# - no step runs the PR's code on the runner; it only goes into `docker build`.
+# Label changes made here with GITHUB_TOKEN trigger no workflow runs, which is why superseding a
+# PR doesn't fire its `unlabeled` reset.
+
+on:
+  pull_request_target:
+    types: [labeled, unlabeled, closed]
+  # Points :preprod back at :latest by hand, and creates :preprod the first time.
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: preprod
+  cancel-in-progress: false
+
+env:
+  LABEL: deploy-preprod
+  PREPROD_URL: https://preprod.live.mm.ito.cit.tum.de
+  REGISTRY: ghcr.io/tum-dev/gocast
+  PR: ${{ github.event.pull_request.number }}
+
+jobs:
+  authorize:
+    if: >-
+      github.event.action == 'labeled' &&
+      github.event.label.name == 'deploy-preprod' &&
+      github.event.pull_request.state == 'open'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Check that a maintainer set the label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SENDER: ${{ github.event.sender.login }}
+        run: |
+          role=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$SENDER/permission" --jq .role_name)
+          case "$role" in
+            admin|maintain) ;;
+            *)
+              gh pr edit "$PR" -R "$GITHUB_REPOSITORY" --remove-label "$LABEL"
+              gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body \
+                "Not deployed to preprod: \`$LABEL\` must be set by a maintainer, and @$SENDER is \`$role\`."
+              exit 1
+              ;;
+          esac
+      - name: Name the images
+        id: tag
+        env:
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: echo "tag=pr-$PR-${SHA::7}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: authorize
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - image: tum-live
+            context: .
+          - image: runner
+            context: ./runner
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4
+      - name: Login to registry
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push ${{ matrix.image }}
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7
+        with:
+          context: ${{ matrix.context }}
+          pull: true
+          push: true
+          build-args: version=${{ needs.authorize.outputs.tag }}
+          tags: ${{ env.REGISTRY }}/${{ matrix.image }}:${{ needs.authorize.outputs.tag }}
+
+  # Separate from build so :preprod only moves once both images exist: tumlive-test and
+  # runner-test talk gRPC and must come from the same commit.
+  promote:
+    needs: [authorize, build]
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+      pull-requests: write
+    steps:
+      - name: Login to registry
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Point :preprod at the PR
+        env:
+          TAG: ${{ needs.authorize.outputs.tag }}
+        run: |
+          for image in tum-live runner; do
+            docker buildx imagetools create -t "$REGISTRY/$image:preprod" "$REGISTRY/$image:$TAG"
+          done
+      - name: Take the label off the PR that held preprod
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for other in $(gh pr list -R "$GITHUB_REPOSITORY" --label "$LABEL" --state open --json number --jq ".[].number | select(. != $PR)"); do
+            gh pr edit "$other" -R "$GITHUB_REPOSITORY" --remove-label "$LABEL"
+            gh pr comment "$other" -R "$GITHUB_REPOSITORY" --body "Preprod now runs #$PR, so this PR is no longer deployed there."
+          done
+      - name: Comment on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.authorize.outputs.tag }}
+        run: |
+          gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body "$(cat <<EOF
+          Deployed \`$TAG\` to [preprod]($PREPROD_URL). tumlive-test and runner-test switch to it within 5 minutes.
+
+          Commits pushed from now on are not deployed: remove and re-add \`$LABEL\` to deploy them. Removing the label or closing the PR puts preprod back on \`:latest\`.
+          EOF
+          )"
+
+  report-failure:
+    needs: [authorize, build, promote]
+    if: failure() && needs.authorize.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Comment on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body "Deploying to preprod failed, preprod is unchanged. See [the run]($RUN)."
+
+  reset:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'unlabeled' && github.event.label.name == 'deploy-preprod') ||
+      (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'deploy-preprod'))
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+      pull-requests: write
+    steps:
+      - name: Login to registry
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Point :preprod back at :latest
+        run: |
+          for image in tum-live runner; do
+            docker buildx imagetools create -t "$REGISTRY/$image:preprod" "$REGISTRY/$image:latest"
+          done
+      - name: Comment on the PR
+        if: github.event_name == 'pull_request_target'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body "Preprod is back on \`:latest\`; this PR is no longer deployed there."

@@ -3,6 +3,7 @@ package apiv2
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"testing"
 	"time"
@@ -47,8 +48,8 @@ func newLectureAPI(t *testing.T) (*API, lectureMocks) {
 var (
 	lectureAdmin = &model.User{Model: gorm.Model{ID: 2}, Role: model.LecturerType,
 		AdministeredCourses: []model.Course{{Model: gorm.Model{ID: 1}}}}
-	// A server administrator, the only caller who may change a lecture's hall. Not in
-	// AdministeredCourses: the role administers every course.
+	// A server administrator, the only caller who may move a lecture to any hall. Not
+	// in AdministeredCourses: the role administers every course.
 	serverAdmin  = &model.User{Model: gorm.Model{ID: 1}, Role: model.AdminType}
 	lectureStart = time.Date(2026, 10, 12, 8, 15, 0, 0, time.UTC)
 	lectureEnd   = lectureStart.Add(90 * time.Minute)
@@ -137,7 +138,7 @@ func TestUpdateLectureAdminFields(t *testing.T) {
 		api, m := newLectureAPI(t)
 		m.streams.EXPECT().GetStreamByID(gomock.Any(), "7").Return(courseOneLecture(), nil)
 		m.halls.EXPECT().GetLectureHallByID(uint(4)).Return(model.LectureHall{Model: gorm.Model{ID: 4}}, nil)
-		m.streams.EXPECT().SetLectureHall([]uint{7}, uint(4)).Return(nil)
+		m.streams.EXPECT().AssignLectureHall([]uint{7}, uint(4)).Return(nil)
 		m.streams.EXPECT().ToggleVisibility(uint(7), true).Return(nil)
 		m.audits.EXPECT().Create(gomock.Any()).Return(nil)
 		m.streams.EXPECT().UpdateStream(gomock.Any()).DoAndReturn(func(s model.Stream) error {
@@ -160,7 +161,7 @@ func TestUpdateLectureAdminFields(t *testing.T) {
 	t.Run("hall 0 takes the lecture out of its hall", func(t *testing.T) {
 		api, m := newLectureAPI(t)
 		m.streams.EXPECT().GetStreamByID(gomock.Any(), "7").Return(courseOneLecture(), nil)
-		m.streams.EXPECT().UnsetLectureHall([]uint{7}).Return(nil)
+		m.streams.EXPECT().AssignLectureHall([]uint{7}, uint(0)).Return(nil)
 		m.streams.EXPECT().UpdateStream(gomock.Any()).Return(nil)
 
 		// The audit is not what this subtest is about.
@@ -209,14 +210,50 @@ func TestUpdateLectureAdminFields(t *testing.T) {
 		wantCode(t, err, codes.NotFound)
 	})
 
-	t.Run("refuses a lecturer the hall and writes nothing", func(t *testing.T) {
+	t.Run("refuses a lecturer a hall the lecture is not scheduled in and writes nothing", func(t *testing.T) {
 		api, m := newLectureAPI(t)
-		m.streams.EXPECT().GetStreamByID(gomock.Any(), "7").Return(courseOneLecture(), nil)
+		scheduled := courseOneLecture()
+		scheduled.ScheduledLectureHallID = 3
+		m.streams.EXPECT().GetStreamByID(gomock.Any(), "7").Return(scheduled, nil)
 
 		_, err := api.UpdateLecture(asCaller(lectureAdmin), &protobuf.UpdateLectureRequest{
 			CourseId: 1, StreamId: 7, LectureHallId: ptrU(4), Name: new(string),
 		})
 		wantCode(t, err, codes.PermissionDenied)
+	})
+
+	t.Run("lets a lecturer self-stream a lecture, keeping its scheduled hall", func(t *testing.T) {
+		api, m := newLectureAPI(t)
+		inHall := courseOneLecture()
+		inHall.LectureHallID, inHall.ScheduledLectureHallID = 3, 3
+		m.streams.EXPECT().GetStreamByID(gomock.Any(), "7").Return(inHall, nil)
+		m.streams.EXPECT().UnsetLectureHall([]uint{7}).Return(nil)
+		m.streams.EXPECT().UpdateStream(gomock.Any()).Return(nil)
+
+		// The audit is not what this subtest is about.
+		m.audits.EXPECT().Create(gomock.Any()).Return(nil).AnyTimes()
+		if _, err := api.UpdateLecture(asCaller(lectureAdmin), &protobuf.UpdateLectureRequest{
+			CourseId: 1, StreamId: 7, LectureHallId: ptrU(0),
+		}); err != nil {
+			t.Fatalf("UpdateLecture: %v", err)
+		}
+	})
+
+	t.Run("lets a lecturer return a lecture to its scheduled hall", func(t *testing.T) {
+		api, m := newLectureAPI(t)
+		selfStreamed := courseOneLecture()
+		selfStreamed.ScheduledLectureHallID = 3
+		m.streams.EXPECT().GetStreamByID(gomock.Any(), "7").Return(selfStreamed, nil)
+		m.streams.EXPECT().SetLectureHall([]uint{7}, uint(3)).Return(nil)
+		m.streams.EXPECT().UpdateStream(gomock.Any()).Return(nil)
+
+		// The audit is not what this subtest is about.
+		m.audits.EXPECT().Create(gomock.Any()).Return(nil).AnyTimes()
+		if _, err := api.UpdateLecture(asCaller(lectureAdmin), &protobuf.UpdateLectureRequest{
+			CourseId: 1, StreamId: 7, LectureHallId: ptrU(3),
+		}); err != nil {
+			t.Fatalf("UpdateLecture: %v", err)
+		}
 	})
 
 	t.Run("lets a lecturer change everything but the hall", func(t *testing.T) {
@@ -267,7 +304,7 @@ func TestUpdateLectureSeries(t *testing.T) {
 		}
 	})
 
-	t.Run("refuses a lecturer the hall and writes nothing", func(t *testing.T) {
+	t.Run("refuses a lecturer a hall the lecture is not scheduled in and writes nothing", func(t *testing.T) {
 		api, m := newLectureAPI(t)
 		m.streams.EXPECT().GetStreamByID(gomock.Any(), "7").Return(courseOneLecture(), nil)
 
@@ -277,6 +314,30 @@ func TestUpdateLectureSeries(t *testing.T) {
 		})
 		wantCode(t, err, codes.PermissionDenied)
 	})
+
+	for hall, selfStreamed := range map[uint32]bool{0: true, 3: false} {
+		t.Run(fmt.Sprintf("lets a lecturer set the series self-streamed: %v", selfStreamed), func(t *testing.T) {
+			api, m := newLectureAPI(t)
+			scheduled := courseOneLecture()
+			scheduled.ScheduledLectureHallID = 3
+			m.streams.EXPECT().GetStreamByID(gomock.Any(), "7").Return(scheduled, nil)
+			m.streams.EXPECT().UpdateCourseLectureSeries(uint(1), "s1", gomock.Any()).
+				DoAndReturn(func(_ uint, _ string, u dao.LectureSeriesUpdate) error {
+					if u.LectureHallID != nil || u.SelfStreamed == nil || *u.SelfStreamed != selfStreamed {
+						t.Errorf("update = %+v", u)
+					}
+					return nil
+				})
+
+			// The audit is not what this subtest is about.
+			m.audits.EXPECT().Create(gomock.Any()).Return(nil).AnyTimes()
+			if _, err := api.UpdateLectureSeries(asCaller(lectureAdmin), &protobuf.UpdateLectureSeriesRequest{
+				CourseId: 1, StreamId: 7, LectureHallId: &hall,
+			}); err != nil {
+				t.Fatalf("UpdateLectureSeries: %v", err)
+			}
+		})
+	}
 
 	t.Run("lets a lecturer change the series without a hall", func(t *testing.T) {
 		api, m := newLectureAPI(t)
@@ -377,7 +438,7 @@ func TestUpdateLecturesLectureHall(t *testing.T) {
 		m.streams.EXPECT().GetStreamByID(gomock.Any(), "7").Return(courseOneLecture(), nil)
 		m.streams.EXPECT().GetStreamByID(gomock.Any(), "8").Return(second(), nil)
 		m.halls.EXPECT().GetLectureHallByID(uint(4)).Return(model.LectureHall{Model: gorm.Model{ID: 4}}, nil)
-		m.streams.EXPECT().SetLectureHall([]uint{7, 8}, uint(4)).Return(nil)
+		m.streams.EXPECT().AssignLectureHall([]uint{7, 8}, uint(4)).Return(nil)
 
 		// The audit is not what this subtest is about.
 		m.audits.EXPECT().Create(gomock.Any()).Return(nil).AnyTimes()
@@ -391,7 +452,7 @@ func TestUpdateLecturesLectureHall(t *testing.T) {
 	t.Run("hall 0 takes them out of any hall", func(t *testing.T) {
 		api, m := newLectureAPI(t)
 		m.streams.EXPECT().GetStreamByID(gomock.Any(), "7").Return(courseOneLecture(), nil)
-		m.streams.EXPECT().UnsetLectureHall([]uint{7}).Return(nil)
+		m.streams.EXPECT().AssignLectureHall([]uint{7}, uint(0)).Return(nil)
 
 		// The audit is not what this subtest is about.
 		m.audits.EXPECT().Create(gomock.Any()).Return(nil).AnyTimes()
@@ -439,6 +500,43 @@ func TestUpdateLecturesLectureHall(t *testing.T) {
 	})
 }
 
+// chanEnder reports the streams it is asked to end over a channel, as discardLive ends them
+// in the background.
+type chanEnder struct {
+	ended chan uint
+	err   error
+}
+
+func newChanEnder(err error) *chanEnder { return &chanEnder{ended: make(chan uint, 8), err: err} }
+
+func (c *chanEnder) EndStream(_ context.Context, id uint, discard bool) error {
+	if !discard {
+		return errors.New("recording kept")
+	}
+	c.ended <- id
+	return c.err
+}
+
+// wantEnded fails unless exactly the given streams were ended, in order.
+func (c *chanEnder) wantEnded(t *testing.T, want ...uint) {
+	t.Helper()
+	for _, id := range want {
+		select {
+		case got := <-c.ended:
+			if got != id {
+				t.Fatalf("ended %d, want %d", got, id)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatalf("stream %d was not ended", id)
+		}
+	}
+	select {
+	case got := <-c.ended:
+		t.Fatalf("ended %d too", got)
+	case <-time.After(50 * time.Millisecond):
+	}
+}
+
 func TestDeleteLectures(t *testing.T) {
 	t.Run("deletes and audits each of the course's lectures", func(t *testing.T) {
 		api, m := newLectureAPI(t)
@@ -456,6 +554,30 @@ func TestDeleteLectures(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("DeleteLectures: %v", err)
 		}
+	})
+
+	t.Run("stops lectures that are live or hold a runner job, discarding the recording", func(t *testing.T) {
+		api, m := newLectureAPI(t)
+		f := newChanEnder(errors.New("runner unreachable"))
+		api.streamEnder = f
+		live, starting, idle := courseOneLecture(), courseOneLecture(), courseOneLecture()
+		live.LiveNow, starting.ID, idle.ID = true, 8, 9
+		m.streams.EXPECT().GetStreamByID(gomock.Any(), "7").Return(live, nil)
+		m.streams.EXPECT().GetStreamByID(gomock.Any(), "8").Return(starting, nil)
+		m.streams.EXPECT().GetStreamByID(gomock.Any(), "9").Return(idle, nil)
+		m.streams.EXPECT().GetRunnerJobsForStream(uint(7)).Return(nil, nil)
+		m.streams.EXPECT().GetRunnerJobsForStream(uint(8)).Return([]model.StreamRunnerJob{{StreamID: 8}}, nil)
+		m.streams.EXPECT().GetRunnerJobsForStream(uint(9)).Return(nil, nil)
+		m.courses.EXPECT().GetCourseById(gomock.Any(), uint(1)).Return(model.Course{Model: gorm.Model{ID: 1}}, nil)
+		m.audits.EXPECT().Create(gomock.Any()).Return(nil).Times(3)
+		m.streams.EXPECT().RemoveStream(gomock.Any()).Return(nil).Times(3)
+
+		if _, err := api.DeleteLectures(asCaller(lectureAdmin), &protobuf.DeleteLecturesRequest{
+			CourseId: 1, StreamIds: []uint32{7, 8, 9},
+		}); err != nil {
+			t.Fatalf("a runner that can't be stopped must not block the delete: %v", err)
+		}
+		f.wantEnded(t, 7, 8)
 	})
 
 	t.Run("audits nothing for a lecture whose delete failed", func(t *testing.T) {
@@ -512,6 +634,28 @@ func TestDeleteLectureSeries(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("DeleteLectureSeries: %v", err)
 		}
+	})
+
+	t.Run("stops the series' lectures that are live or hold a runner job, discarding the recording", func(t *testing.T) {
+		api, m := newLectureAPI(t)
+		f := newChanEnder(nil)
+		api.streamEnder = f
+		live, past := courseOneLecture(), courseOneLecture()
+		live.ID, live.LiveNow, past.ID = 9, true, 10
+		m.streams.EXPECT().GetStreamByID(gomock.Any(), "7").Return(courseOneLecture(), nil)
+		m.courses.EXPECT().GetCourseById(gomock.Any(), uint(1)).Return(model.Course{Model: gorm.Model{ID: 1}}, nil)
+		m.streams.EXPECT().GetCourseLectureSeries(uint(1), "s1").Return([]model.Stream{live, past}, nil)
+		m.streams.EXPECT().GetRunnerJobsForStream(uint(9)).Return(nil, nil)
+		m.streams.EXPECT().GetRunnerJobsForStream(uint(10)).Return(nil, nil)
+		m.audits.EXPECT().Create(gomock.Any()).Return(nil)
+		m.streams.EXPECT().DeleteCourseLectureSeries(uint(1), "s1").Return(nil)
+
+		if _, err := api.DeleteLectureSeries(asCaller(lectureAdmin), &protobuf.DeleteLectureSeriesRequest{
+			CourseId: 1, StreamId: 7,
+		}); err != nil {
+			t.Fatalf("DeleteLectureSeries: %v", err)
+		}
+		f.wantEnded(t, 9)
 	})
 
 	t.Run("refuses a lecture in no series", func(t *testing.T) {

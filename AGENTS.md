@@ -129,7 +129,7 @@ contents. Treat its users, courses and lectures as an API.
   layered utilities lose to unlayered vendor CSS (video.js, fullcalendar) regardless of
   specificity or order. Restoring the plain import silently breaks layout wherever a
   utility meets a vendor stylesheet. See the `local-testing` skill.
-- **`go run cmd/tumlive/main.go` leaves a process `pkill -f` won't match** — it runs a
+- **`go run ./cmd/tumlive` leaves a process `pkill -f` won't match** — it runs a
   compiled binary from a temp path. Kill it by port.
 - The `ldap:` block in `config.yaml` stays commented out in development: with
   `useForLogin`, every rejected password falls back to LDAP and hangs if the host

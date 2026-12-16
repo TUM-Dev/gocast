@@ -13,14 +13,15 @@ import (
 // migrate the model itself, whose FULLTEXT indexes are MySQL's.
 type seriesStream struct {
 	gorm.Model
-	CourseID         uint
-	SeriesIdentifier string
-	Name             string
-	Description      string
-	Start            time.Time
-	End              time.Time
-	ChatEnabled      bool
-	LectureHallID    *uint
+	CourseID               uint
+	SeriesIdentifier       string
+	Name                   string
+	Description            string
+	Start                  time.Time
+	End                    time.Time
+	ChatEnabled            bool
+	LectureHallID          *uint
+	ScheduledLectureHallID *uint
 }
 
 func (seriesStream) TableName() string { return "streams" }
@@ -92,6 +93,52 @@ func TestUpdateCourseLectureSeries(t *testing.T) {
 			t.Errorf("stream %d outside the course's series changed: %q chat %v", id, s.Name, s.ChatEnabled)
 		}
 	}
+}
+
+func TestUpdateCourseLectureSeriesHalls(t *testing.T) {
+	setupSeriesTestDB(t)
+	dao := NewStreamsDao()
+	hall := func(id uint) *uint { return &id }
+	selfStreamed := func(v bool) *bool { return &v }
+	wantHalls := func(step string, want map[uint][2]*uint) {
+		t.Helper()
+		for id, w := range want {
+			s := loadStream(t, id)
+			if !equalHall(s.LectureHallID, w[0]) || !equalHall(s.ScheduledLectureHallID, w[1]) {
+				t.Errorf("%s: stream %d in hall %v scheduled %v, want %v scheduled %v",
+					step, id, deref(s.LectureHallID), deref(s.ScheduledLectureHallID), deref(w[0]), deref(w[1]))
+			}
+		}
+	}
+
+	if err := dao.UpdateCourseLectureSeries(1, "s1", LectureSeriesUpdate{LectureHallID: hall(3)}); err != nil {
+		t.Fatalf("assign: %v", err)
+	}
+	wantHalls("assign", map[uint][2]*uint{1: {hall(3), hall(3)}, 3: {hall(3), hall(3)}, 4: {nil, nil}})
+
+	if err := dao.UpdateCourseLectureSeries(1, "s1", LectureSeriesUpdate{SelfStreamed: selfStreamed(true)}); err != nil {
+		t.Fatalf("self-stream: %v", err)
+	}
+	wantHalls("self-stream", map[uint][2]*uint{1: {nil, hall(3)}, 3: {nil, hall(3)}})
+
+	if err := dao.UpdateCourseLectureSeries(1, "s1", LectureSeriesUpdate{SelfStreamed: selfStreamed(false)}); err != nil {
+		t.Fatalf("return: %v", err)
+	}
+	wantHalls("return", map[uint][2]*uint{1: {hall(3), hall(3)}, 3: {hall(3), hall(3)}})
+
+	if err := dao.UpdateCourseLectureSeries(1, "s1", LectureSeriesUpdate{LectureHallID: hall(0)}); err != nil {
+		t.Fatalf("unassign: %v", err)
+	}
+	wantHalls("unassign", map[uint][2]*uint{1: {nil, nil}, 3: {nil, nil}})
+}
+
+func equalHall(a, b *uint) bool { return deref(a) == deref(b) }
+
+func deref(p *uint) uint {
+	if p == nil {
+		return 0
+	}
+	return *p
 }
 
 func TestUpdateCourseLectureSeriesTime(t *testing.T) {

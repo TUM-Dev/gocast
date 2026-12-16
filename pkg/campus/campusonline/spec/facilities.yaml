@@ -1,0 +1,290 @@
+---
+openapi: "3.1.0"
+info:
+  title: "facilities (Facilities)"
+  version: "6.0.0-b5cf333"
+  contact:
+    name: "CAMPUSonline"
+    url: "https://www.campusonline.at"
+    email: "campusonline@tugraz.at"
+  description: "The Facilities API offers information about rooms."
+components:
+  securitySchemes:
+    co-service-account:
+      type: "oauth2"
+      flows:
+        clientCredentials:
+          scopes:
+            co-org.read: "With this scope you can read all org resources."
+            co-org.write: "With this scope you can write all org resources"
+          tokenUrl: "https://campus.tum.de/tumonline/co/co-brm-core/swagger/token"
+  schemas:
+    I18nValueResource:
+      type: "object"
+      description: "Used for multilingual texts. It consists of a map where the key\
+        \ is Language.key from the Language enum and the value is the text in the\
+        \ corresponding language."
+      properties:
+        value:
+          type: "object"
+          additionalProperties:
+            type: "string"
+    OffsetDateTime:
+      type: "string"
+      format: "date-time"
+      examples:
+      - "2022-03-10T12:15:50-04:00"
+    RoomOrganisationResource:
+      type: "object"
+      properties:
+        organisationUid:
+          type: "integer"
+          examples:
+          - 1
+          description: "The internal identifier of an organisation (organisationen.nr)."
+        adminFlag:
+          type: "string"
+          examples:
+          - "J"
+          description: "Whether the organisation is the primary administrator (J or\
+            \ N)."
+        orgRoomUid:
+          type: "integer"
+          examples:
+          - 384
+          description: "The internal identifier for the relation table (organisationen_raeume.nr)."
+        area:
+          type: "number"
+          examples:
+          - 84
+          description: "The total area of the room in square decimeters."
+        areaShareInPercent:
+          type: "number"
+          examples:
+          - 50
+          description: "The percentage of the total area occupied by the organisation."
+        assignedFrom:
+          $ref: "#/components/schemas/OffsetDateTime"
+          type: "string"
+          examples:
+          - "10.10.2023"
+          description: "Represents the date since the room is assigned to the organisation."
+        assignedTo:
+          $ref: "#/components/schemas/OffsetDateTime"
+          type: "string"
+          examples:
+          - "11.11.2023"
+          description: "Represents the date until which the room is assigned to the\
+            \ organisation."
+    RoomPurposeResource:
+      type: "object"
+      properties:
+        uid:
+          type: "integer"
+          examples:
+          - 1
+          description: "The ID of the building type."
+        name:
+          $ref: "#/components/schemas/I18nValueResource"
+          type: "object"
+          examples:
+          - "Computer room"
+          description: "The name of the building type."
+    RoomsPageResource:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/RoomsResource"
+          description: "List of results on this page. It is an empty list if there\
+            \ are no results."
+        nextCursor:
+          type: "string"
+          description: "Cursor value for the next page. Absent if no more results.\
+            \ Null with offset pagination, as cursor pagination is not used."
+        limit:
+          type: "integer"
+          format: "int32"
+          description: "Limit for results per page, as per the limit query parameter.\
+            \ Conforms to the maximum value allowed by this API."
+        offset:
+          type: "integer"
+          format: "int32"
+          description: "Offset for the results, as per the offset query parameter.\
+            \ With offset pagination, the nextCursor field is absent, indicating no\
+            \ cursor pagination."
+        sort:
+          type: "string"
+          description: "This value reflects the current sorting."
+        sortableFields:
+          type: "array"
+          items:
+            type: "string"
+          description: "All sortable fields that can be used in the sort query parameter."
+        totalCount:
+          type: "integer"
+          deprecated: true
+          format: "int64"
+          description: "Deprecated, use total. Total count for the results. With nextCursor\
+            \ pagination, the totalCount field is absent, indicating no offset pagination."
+        total:
+          type: "integer"
+          format: "int64"
+          description: "Total count for the results. With nextCursor pagination, the\
+            \ totalCount field is absent, indicating no offset pagination."
+    RoomsResource:
+      type: "object"
+      properties:
+        roomUid:
+          type: "integer"
+          examples:
+          - 384
+          description: "The internal identifier of a room (raeume.nr)."
+        key:
+          type: "string"
+          examples:
+          - "0101U1399A"
+          description: "The composite short name of a room."
+        address:
+          type: "string"
+          examples:
+          - "Sunrise Avenue 86034, 80333 München"
+          description: "The address of the room (street no. postcode city)."
+        roomAdditionalInfo:
+          type: "string"
+          examples:
+          - "E.g. additional identifier"
+          description: "Additional information of the room."
+        roomIdArchitect:
+          type: "string"
+          examples:
+          - "Z1-123"
+          description: "The information about the architect of the room."
+        roomOrganisations:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/RoomOrganisationResource"
+          description: "Represents the relation of the room to one or more organisations."
+        country:
+          type: "integer"
+          format: "int32"
+          examples:
+          - 56
+          description: "The country code of the building that contains the room."
+        region:
+          type: "integer"
+          format: "int32"
+          examples:
+          - 8010
+          description: "The postal code of the building that contains the room."
+        buildingUid:
+          type: "integer"
+          examples:
+          - 505
+          description: "The internal identifier of the building that contains the\
+            \ room."
+        examSeats:
+          type: "integer"
+          format: "int32"
+          examples:
+          - 10
+          description: "The number of exam seats in a room. It's possible that a room\
+            \ has no exam seats."
+        seats:
+          type: "integer"
+          format: "int32"
+          examples:
+          - 100
+          description: "The number of seats in a room. It's possible for a room to\
+            \ have no seats."
+        floor:
+          type: "string"
+          examples:
+          - "1.OG"
+          description: "The floor which the room is on."
+        totalArea:
+          type: "number"
+          description: "The total area of the room in square decimeters."
+        purpose:
+          $ref: "#/components/schemas/RoomPurposeResource"
+          type: "object"
+          description: "Represents the information about the purpose or type of the\
+            \ room."
+tags:
+- name: "Rooms Service"
+  description: "API for retrieving information about rooms on a university campus."
+  x-audience: "external-public"
+paths:
+  /rooms:
+    get:
+      summary: "Returns a list of all available rooms on the university campus, or\
+        \ filtered room's details\n if the \"room_uid\" parameter is provided.\n"
+      description: "Scopes: [co-facilities.read]\nThis endpoint provides detailed\
+        \ information about rooms.\nThe results can be filtered using the `room_uid`\
+        \ parameter to retrieve data for one or more specific rooms.\n"
+      tags:
+      - "Rooms Service"
+      parameters:
+      - description: "Parameter used to navigate through the pages of the current\
+          \ QueryPageResource. To move to the next page, the value of this parameter\
+          \ should be the ‘nextCursor' field from the previous QueryPageResource.\
+          \ If there are no more pages, ‘nextCursor’ will be empty. Note: When the\
+          \ ‘offset’ or ‘sort’ parameters are used, no ‘nextCursor’ will be calculated,\
+          \ as offset-based paging is used instead of cursor-based paging."
+        name: "cursor"
+        in: "query"
+        schema:
+          type: "string"
+      - description: "Specifies the maximum number of results to return per page and\
+          \ is essential for controlling pagination size."
+        example: 1000
+        name: "limit"
+        in: "query"
+        schema:
+          type: "integer"
+          format: "int32"
+      - description: "The starting index for the page of results. If not specified,\
+          \ defaults to the beginning. Using this parameter disables cursor pagination."
+        name: "offset"
+        in: "query"
+        schema:
+          type: "integer"
+          format: "int32"
+      - description: "Used to retrieve information for a specific room or multiple\
+          \ rooms.\n`Note:` If an invalid string is provided for the room_uid parameter,\
+          \ it will be ignored.\nIn this case, if room_uid is used as a single parameter,\
+          \ the request is treated as parameterless, and the endpoint\nwill return\
+          \ a paged result list of all rooms with the default limit."
+        name: "room_uid"
+        in: "query"
+        schema:
+          type: "array"
+          uniqueItems: true
+          items:
+            type: "string"
+      - description: "Allows for sophisticated sorting of query results. It's structured\
+          \ as a comma-separated list, where each element specifies a field to sort\
+          \ by, optionally prefixed with a + or - to denote an ascending or descending\
+          \ order, respectively. By default, sorting is done in ascending order if\
+          \ no prefix is used. Additionally, the handling of null values can be customised\
+          \ by appending -nl (Nulls Last) or -nf (Nulls First) to each field."
+        name: "sort"
+        in: "query"
+        schema:
+          type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomsPageResource"
+      security:
+      - co-service-account:
+        - "co-facilities.read"
+      x-audience: "external-public"
+      x-scopes:
+      - "co-facilities.read"
+servers:
+- url: "https://campus.tum.de/tumonline/co/co-brm-core/facilities/api"
