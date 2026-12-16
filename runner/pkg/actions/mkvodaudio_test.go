@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -21,6 +22,7 @@ import (
 func TestConvertAudioVOD(t *testing.T) {
 	requireAudioTools(t)
 	input := makeAudioVODInput(t, "aac", "22")
+	original := audioVODSamples(t, input)
 	// Older recordings can expose a master playlist instead of a media playlist.
 	master := "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=200000\nplaylist.m3u8\n"
 	if err := os.WriteFile(filepath.Join(filepath.Dir(input), "master.m3u8"), []byte(master), 0o600); err != nil {
@@ -41,6 +43,9 @@ func TestConvertAudioVOD(t *testing.T) {
 				t.Fatalf("convertAudioVOD = (%v, %v), want (true, nil)", created, err)
 			}
 			assertAudioVOD(t, audioDir, 2, 22)
+			if !slices.Equal(original, audioVODSamples(t, filepath.Join(audioDir, "playlist.m3u8"))) {
+				t.Error("aligned AAC should be copied without re-encoding")
+			}
 			assertNoLeftovers(t, filepath.Dir(audioDir), filepath.Base(audioDir))
 		})
 	}
@@ -59,6 +64,39 @@ func TestConvertAudioVODTranscodes(t *testing.T) {
 		t.Fatalf("convertAudioVOD = (%v, %v), want (true, nil)", created, err)
 	}
 	assertAudioVOD(t, audioDir, 1, 2)
+}
+
+func TestConvertAudioVODPreservesTiming(t *testing.T) {
+	requireAudioTools(t)
+	for _, codec := range []string{"aac", "mp2"} {
+		t.Run(codec, func(t *testing.T) {
+			// Shift the tone by two seconds without inserting any silent samples.
+			input := makeAudioVODInput(t, codec, "5", "-r", "25", "-af", "asetpts=PTS+2/TB")
+			dir := filepath.Join(t.TempDir(), "audio")
+			if created, err := convertAudioVOD(audioTestContext(t), input, dir); err != nil || !created {
+				t.Fatalf("convertAudioVOD = (%v, %v), want (true, nil)", created, err)
+			}
+			pcm := audioVODSamples(t, filepath.Join(dir, "playlist.m3u8"))
+			// Unsigned 8-bit silence is 128. Allow for AAC encoder delay.
+			first := slices.IndexFunc(pcm, func(b byte) bool { return b < 124 || b > 132 })
+			if first < 0 {
+				t.Fatal("no tone in audio-only recording")
+			}
+			if start := float64(first) / 8000; math.Abs(start-2) > 0.05 {
+				t.Errorf("tone starts at %.3fs, want 2s ± 50ms", start)
+			}
+		})
+	}
+}
+
+func audioVODSamples(t *testing.T, playlist string) []byte {
+	t.Helper()
+	pcm, err := exec.CommandContext(audioTestContext(t), "ffmpeg", "-v", "error", "-nostdin", "-i", playlist,
+		"-map", "0:a:0", "-ac", "1", "-ar", "8000", "-f", "u8", "pipe:1").Output()
+	if err != nil {
+		t.Fatalf("decode audio samples from %s: %v", playlist, err)
+	}
+	return pcm
 }
 
 func TestConvertAudioVODWithoutAudio(t *testing.T) {
@@ -273,7 +311,7 @@ func requireAudioTools(t *testing.T) {
 
 // Start from completed video HLS, so audio generation needs neither an original
 // upload nor a live-capture directory.
-func makeAudioVODInput(t *testing.T, audioCodec, duration string) string {
+func makeAudioVODInput(t *testing.T, audioCodec, duration string, opts ...string) string {
 	t.Helper()
 	ctx := audioTestContext(t)
 	dir := t.TempDir()
@@ -282,6 +320,7 @@ func makeAudioVODInput(t *testing.T, audioCodec, duration string) string {
 	if audioCodec != "" {
 		args = append(args, "-f", "lavfi", "-i", "sine=frequency=440", "-c:a", audioCodec, "-b:a", "128k")
 	}
+	args = append(args, opts...)
 	args = append(args, "-t", duration, "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "4", upload)
 	if out, err := exec.CommandContext(ctx, "ffmpeg", args...).CombinedOutput(); err != nil {
 		t.Fatalf("generate video: %v: %s", err, out)

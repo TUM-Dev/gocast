@@ -18,14 +18,13 @@ import (
 // invalidate its reference when the source video is replaced.
 func convertAudioVOD(ctx context.Context, inputPlaylist, audioDir string) (bool, error) {
 	audioDir = filepath.Clean(audioDir)
-	probe, err := ffmpeg.Probe(ctx, inputPlaylist)
+	codec, aligned, err := ffmpeg.ProbeAudioStart(ctx, inputPlaylist)
 	if ctx.Err() != nil {
 		return false, ctx.Err()
 	}
 	if err != nil {
 		return false, fmt.Errorf("probe audio source: %w", err)
 	}
-	codec := probe.Codec("audio")
 	if codec == "" {
 		return false, nil
 	}
@@ -42,12 +41,13 @@ func convertAudioVOD(ctx context.Context, inputPlaylist, audioDir string) (bool,
 	defer func() { _ = os.RemoveAll(workDir) }() // no-op once renamed
 
 	args := []string{"-nostdin", "-y", "-v", "warning", "-xerror", "-abort_on", "empty_output", "-i", inputPlaylist, "-map", "0:a:0", "-vn"}
-	if codec == "aac" {
+	if codec == "aac" && aligned {
 		args = append(args, "-c:a", "copy")
 	} else {
-		// Historical recordings may use other codecs. AAC at 128 kbit/s keeps the
-		// audio rendition compatible with the same browsers as current uploads.
-		args = append(args, "-c:a", "aac", "-b:a", "128k")
+		// An audio-only player starts at the first sample. Pad a late track with
+		// silence so switching modes keeps the same position in the lecture.
+		// AAC keeps historical recordings playable in the same browsers as uploads.
+		args = append(args, "-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-b:a", "128k")
 	}
 	args = append(args,
 		"-f", "hls", "-hls_time", "20", "-hls_playlist_type", "vod",
