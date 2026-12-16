@@ -139,3 +139,39 @@ func TestWaitForStorageEndsWithTheDrain(t *testing.T) {
 		t.Errorf("err = %v, want errDraining", err)
 	}
 }
+
+// A drain that starts while a call hangs must not start a VoD once the storage is back:
+// that would hold up the shutdown, and the next start makes the VoD anyway.
+func TestWaitForStorageGivesUpWhenTheDrainStartsDuringTheCall(t *testing.T) {
+	prevTimeout, prevGate := storageTimeout, storage
+	storageTimeout = time.Minute
+	t.Cleanup(func() { storageTimeout, storage = prevTimeout, prevGate })
+	g := &storageGate{}
+	release := make(chan struct{})
+	g.inFlight = release
+	storage = g
+
+	drained := make(chan struct{})
+	go func() {
+		time.Sleep(10 * time.Millisecond)
+		close(drained)
+		time.Sleep(10 * time.Millisecond)
+		g.mu.Lock()
+		g.inFlight = nil
+		g.mu.Unlock()
+		close(release)
+	}()
+	err := waitForStorage(context.Background(), drained, slog.New(slog.NewTextHandler(io.Discard, nil)), t.TempDir())
+	if !errors.Is(err, errDraining) {
+		t.Errorf("err = %v, want errDraining", err)
+	}
+}
+
+// A drain lets running jobs finish, so a VoD whose storage answers is made.
+func TestWaitForStorageMakesTheVoDDuringADrainIfTheStorageIsUp(t *testing.T) {
+	drained := make(chan struct{})
+	close(drained)
+	if err := waitForStorage(context.Background(), drained, slog.New(slog.NewTextHandler(io.Discard, nil)), t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+}

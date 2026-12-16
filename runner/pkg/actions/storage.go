@@ -107,8 +107,15 @@ func (g *storageGate) do(ctx context.Context, timeout time.Duration, fn func() e
 func waitForStorage(ctx context.Context, drained <-chan struct{}, log *slog.Logger, dir string) error {
 	wait := storageRetryInitial
 	for {
+		drainedBefore := isClosed(drained)
 		err := storageMkdirAll(ctx, dir)
 		if err == nil {
+			// A drain that began while the call hung gives up as one during the retry
+			// wait does. One that began before it doesn't: the storage answered, and a
+			// drain still lets running jobs finish.
+			if !drainedBefore && isClosed(drained) {
+				return errDraining
+			}
 			return nil
 		}
 		if ctx.Err() != nil {
@@ -129,5 +136,14 @@ func waitForStorage(ctx context.Context, drained <-chan struct{}, log *slog.Logg
 		case <-t.C:
 		}
 		wait = min(wait*2, storageRetryLongest)
+	}
+}
+
+func isClosed(ch <-chan struct{}) bool {
+	select {
+	case <-ch:
+		return true
+	default:
+		return false
 	}
 }
