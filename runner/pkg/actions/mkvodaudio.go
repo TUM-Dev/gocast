@@ -12,10 +12,8 @@ import (
 	"github.com/tum-dev/gocast/runner/pkg/ffmpeg"
 )
 
-// convertAudioVOD extracts the first audio track from a completed local or remote
-// recording. audioDir must be a separate directory reserved for audio output.
-// Missing audio returns false without changing a previous rendition; callers must
-// invalidate its reference when the source video is replaced.
+// convertAudioVOD replaces audioDir in full. If the source has no audio, the
+// previous rendition stays on disk and the caller must invalidate its reference.
 func convertAudioVOD(ctx context.Context, inputPlaylist, audioDir string) (bool, error) {
 	audioDir = filepath.Clean(audioDir)
 	codec, aligned, err := ffmpeg.ProbeAudioStart(ctx, inputPlaylist)
@@ -29,16 +27,16 @@ func convertAudioVOD(ctx context.Context, inputPlaylist, audioDir string) (bool,
 		return false, nil
 	}
 
-	// As with uploads, publish only after conversion succeeds. A retry starts with
-	// an empty directory, so shorter replacements cannot leave old segments behind.
 	if err := os.MkdirAll(filepath.Dir(audioDir), os.ModePerm); err != nil {
 		return false, fmt.Errorf("create audio parent directory: %w", err)
 	}
+	// Write to a temporary directory first, then replace audioDir so a potential shorter
+	// replacement recording leaves no segments from the previous one.
 	workDir, err := os.MkdirTemp(filepath.Dir(audioDir), ".audio-")
 	if err != nil {
 		return false, fmt.Errorf("create audio work directory: %w", err)
 	}
-	defer func() { _ = os.RemoveAll(workDir) }() // no-op once renamed
+	defer func() { _ = os.RemoveAll(workDir) }()
 
 	args := []string{"-nostdin", "-y", "-v", "warning", "-xerror", "-abort_on", "empty_output", "-i", inputPlaylist, "-map", "0:a:0", "-vn"}
 	if codec == "aac" && aligned {
@@ -46,7 +44,6 @@ func convertAudioVOD(ctx context.Context, inputPlaylist, audioDir string) (bool,
 	} else {
 		// An audio-only player starts at the first sample. Pad a late track with
 		// silence so switching modes keeps the same position in the lecture.
-		// AAC keeps historical recordings playable in the same browsers as uploads.
 		args = append(args, "-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-b:a", "128k")
 	}
 	args = append(args,
@@ -75,8 +72,7 @@ func convertAudioVOD(ctx context.Context, inputPlaylist, audioDir string) (bool,
 }
 
 // The HLS demuxer skips unreadable segments with a warning even with -xerror.
-// Remember that warning independently of the diagnostic tail: publishing the
-// remaining audio would lose part of the lecture and shift the playback timeline.
+// Later diagnostics can push that warning out of the log tail.
 type audioVODLog struct {
 	tailBuffer
 	skippedSegment bool

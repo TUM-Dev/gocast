@@ -23,7 +23,6 @@ func TestConvertAudioVOD(t *testing.T) {
 	requireAudioTools(t)
 	input := makeAudioVODInput(t, "aac", "22")
 	original := audioVODSamples(t, input)
-	// Older recordings can expose a master playlist instead of a media playlist.
 	master := "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=200000\nplaylist.m3u8\n"
 	if err := os.WriteFile(filepath.Join(filepath.Dir(input), "master.m3u8"), []byte(master), 0o600); err != nil {
 		t.Fatal(err)
@@ -191,8 +190,6 @@ func TestAudioVODLog(t *testing.T) {
 		var log audioVODLog
 		_, _ = log.Write([]byte(warning[:split]))
 		_, _ = log.Write([]byte(warning[split:]))
-		// Later diagnostics must neither hide the skipped segment nor grow the log
-		// without bound. The warning may straddle any two writes from the process.
 		_, _ = log.Write([]byte(strings.Repeat("x", 2*tailBufferSize)))
 		if !log.skippedSegment || len(log.String()) > tailBufferSize {
 			t.Fatalf("split %d: skipped=%v, diagnostic length=%d", split, log.skippedSegment, len(log.String()))
@@ -209,7 +206,6 @@ func TestConvertAudioVODMissingSegment(t *testing.T) {
 	requireAudioTools(t)
 	input := makeAudioVODInput(t, "aac", "45")
 	// FFmpeg can skip an unreadable middle segment and still exit successfully.
-	// Such audio loses part of the lecture and must not be published as complete.
 	if _, err := os.Stat(filepath.Join(filepath.Dir(input), "00002.ts")); err != nil {
 		t.Fatalf("fixture must contain three segments: %v", err)
 	}
@@ -246,7 +242,6 @@ func TestConvertAudioVODCancelled(t *testing.T) {
 		defer close(release)
 		url := serveAudioVOD(t, input, func(_ http.ResponseWriter, r *http.Request) {
 			cancel()
-			// Hold the response open: cancellation must stop the waiting process.
 			select {
 			case <-r.Context().Done():
 			case <-release:
@@ -283,13 +278,12 @@ func audioTestContext(t *testing.T) context.Context {
 	return ctx
 }
 
-// serveAudioVOD optionally changes the playlist response after ffprobe has read it,
-// so failures and cancellation can be exercised during conversion.
 func serveAudioVOD(t *testing.T, input string, onConversion http.HandlerFunc) string {
 	t.Helper()
 	var requests atomic.Int32
 	files := http.FileServer(http.Dir(filepath.Dir(input)))
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The first playlist request comes from ffprobe.
 		if onConversion != nil && r.URL.Path == "/playlist.m3u8" && requests.Add(1) > 1 {
 			onConversion(w, r)
 			return
@@ -309,8 +303,6 @@ func requireAudioTools(t *testing.T) {
 	}
 }
 
-// Start from completed video HLS, so audio generation needs neither an original
-// upload nor a live-capture directory.
 func makeAudioVODInput(t *testing.T, audioCodec, duration string, opts ...string) string {
 	t.Helper()
 	ctx := audioTestContext(t)
@@ -332,8 +324,7 @@ func makeAudioVODInput(t *testing.T, audioCodec, duration string, opts ...string
 	if err := convertStream(ctx, testLogger(), 1, upload, vodDir, "playlist.m3u8"); err != nil {
 		t.Fatalf("create completed VOD: %v", err)
 	}
-	// convertStream's existing argument splitting cannot handle spaces. Renaming
-	// afterwards exercises paths with spaces in the new helper independently of that.
+	// convertStream splits arguments on spaces, so rename the directory afterward.
 	withSpaces := filepath.Join(dir, "existing video")
 	if err := os.Rename(vodDir, withSpaces); err != nil {
 		t.Fatal(err)
