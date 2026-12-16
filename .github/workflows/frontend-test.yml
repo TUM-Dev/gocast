@@ -48,7 +48,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       db:
-        image: mariadb:12
+        # ECR Public mirrors Docker Hub's official images without its anonymous pull limit.
+        image: public.ecr.aws/docker/library/mariadb:12
         env:
           MARIADB_ROOT_PASSWORD: example
           MARIADB_DATABASE: tumlive
@@ -92,7 +93,7 @@ jobs:
         run: |
           offset=$(date +%z | sed 's/..$/:&/')
           { echo "SET time_zone = '$offset';"; cat tum-live-starter.sql; } | \
-            docker run --rm -i --network host mariadb:12 \
+            docker run --rm -i --network host public.ecr.aws/docker/library/mariadb:12 \
               mariadb -h 127.0.0.1 -P 3306 -u root -pexample
 
       # The server refuses to start without a build.
