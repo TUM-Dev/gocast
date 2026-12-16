@@ -38,6 +38,7 @@ type StreamsDao interface {
 
 	SetLectureHall(streamIDs []uint, lectureHallID uint) error
 	UnsetLectureHall(streamIDs []uint) error
+	AssignLectureHall(streamIDs []uint, lectureHallID uint) error
 	UpdateStream(stream model.Stream) error
 	SaveRunnerJobForStream(streamID uint, version model.StreamVersion, runnerHostname, jobID string) error
 	GetRunnerJobsForStream(streamID uint) ([]model.StreamRunnerJob, error)
@@ -99,8 +100,11 @@ type LectureSeriesUpdate struct {
 	Name        *string
 	Description *string
 	ChatEnabled *bool
-	// 0 moves the series out of any hall.
+	// 0 moves the series out of any hall. It also becomes the series' scheduled hall.
 	LectureHallID *uint
+	// SelfStreamed true moves the series out of its halls, false back into the halls
+	// its lectures are scheduled in. Each lecture's scheduled hall stays as it is.
+	SelfStreamed *bool
 }
 
 type streamsDao struct {
@@ -281,6 +285,14 @@ func (d streamsDao) UpdateCourseLectureSeries(courseID uint, seriesIdentifier st
 			fields["lecture_hall_id"] = nil
 		} else {
 			fields["lecture_hall_id"] = *update.LectureHallID
+		}
+		fields["scheduled_lecture_hall_id"] = fields["lecture_hall_id"]
+	}
+	if update.SelfStreamed != nil {
+		if *update.SelfStreamed {
+			fields["lecture_hall_id"] = nil
+		} else {
+			fields["lecture_hall_id"] = gorm.Expr("scheduled_lecture_hall_id")
 		}
 	}
 	if len(fields) == 0 {
@@ -565,6 +577,19 @@ func (d streamsDao) UnsetLectureHall(streamIDs []uint) error {
 	// reads as still in its old hall until the cache expires.
 	defer Cache.Clear()
 	return DB.Model(&model.Stream{}).Where("id IN ?", streamIDs).Update("lecture_hall_id", nil).Error
+}
+
+// AssignLectureHall puts the streams in lectureHallID, 0 for none, and makes it the
+// hall they are scheduled in, which their lecturers can switch back to after
+// self-streaming.
+func (d streamsDao) AssignLectureHall(streamIDs []uint, lectureHallID uint) error {
+	defer Cache.Clear()
+	var hall any
+	if lectureHallID != 0 {
+		hall = lectureHallID
+	}
+	return DB.Model(&model.Stream{}).Where("id IN ?", streamIDs).
+		Updates(map[string]any{"lecture_hall_id": hall, "scheduled_lecture_hall_id": hall}).Error
 }
 
 func (d streamsDao) UpdateStream(stream model.Stream) error {

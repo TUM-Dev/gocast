@@ -122,6 +122,8 @@ func (d lectureHallsDao) DeleteLectureHall(id uint) error {
 
 	DB.Delete(model.CameraPreset{}, "lecture_hall_id = ?", id)
 	DB.Exec("UPDATE streams SET lecture_hall_id = NULL WHERE lecture_hall_id = ?", id)
+	// Else a lecturer could return a lecture to the deleted hall.
+	DB.Exec("UPDATE streams SET scheduled_lecture_hall_id = NULL WHERE scheduled_lecture_hall_id = ?", id)
 	return nil
 }
 

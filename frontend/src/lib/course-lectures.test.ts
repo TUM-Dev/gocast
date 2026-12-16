@@ -208,6 +208,8 @@ function lecture(overrides: Partial<CourseLecture> = {}): CourseLecture {
     end: new Date("2026-10-05T10:00:00Z"),
     lectureHallId: 2,
     lectureHallName: "HS1",
+    scheduledLectureHallId: 2,
+    scheduledLectureHallName: "HS1",
     seriesIdentifier: "",
     streamKey: "k",
     chatEnabled: false,

@@ -74,7 +74,10 @@ func (a *API) checkLectureHall(id uint32) error {
 	return nil
 }
 
-var errHallNeedsServerAdmin = errors.New("only server administrators may change a lecture's hall")
+var (
+	errHallNeedsServerAdmin = errors.New("only server administrators may change a lecture's hall")
+	errHallNotScheduled     = errors.New("a lecture can only switch between its scheduled lecture hall and self-streaming")
+)
 
 // mayChangeLectureHall refuses a caller who is not a server administrator. A hall is
 // shared infrastructure, scheduled across every course, so a course's lecturers do
@@ -90,6 +93,41 @@ func (a *API) mayChangeLectureHall(ctx context.Context) error {
 		return e.WithStatus(http.StatusForbidden, errHallNeedsServerAdmin)
 	}
 	return nil
+}
+
+// hallChange is how a request may move a lecture between halls.
+type hallChange int
+
+const (
+	// assignHall puts the lecture in any hall, and schedules it there.
+	assignHall hallChange = iota
+	// selfStream takes the lecture out of its hall; it stays scheduled there.
+	selfStream
+	// returnToHall puts the lecture back into the hall it is scheduled in.
+	returnToHall
+)
+
+// lectureHallChange says how the caller may set stream's hall to hallID. A server
+// administrator assigns any hall. The course's other administrators, who the course
+// policy has let through, may take a lecture out of the hall it is scheduled in to
+// stream it themselves, say from home, and put it back; the hall stays booked for
+// the lecture either way, so no other course's schedule is touched.
+func (a *API) lectureHallChange(ctx context.Context, stream model.Stream, hallID uint32) (hallChange, error) {
+	user, err := a.getCurrent(ctx)
+	if err != nil {
+		return 0, e.WithStatus(http.StatusUnauthorized, err)
+	}
+	if user.Can(model.PermAdministerServer) {
+		return assignHall, a.checkLectureHall(hallID)
+	}
+	switch {
+	case hallID == 0:
+		return selfStream, nil
+	case uint(hallID) == stream.ScheduledLectureHallID:
+		return returnToHall, nil
+	default:
+		return 0, e.WithStatus(http.StatusForbidden, errHallNotScheduled)
+	}
 }
 
 // auditScope ties an audit entry to the course (and lecture) it is about.
@@ -191,28 +229,30 @@ func courseLectureAdmin(s *model.Stream, hallNames map[uint]string) *protobuf.Co
 	}
 
 	return &protobuf.CourseLectureAdmin{
-		Id:                     uint32(s.ID),
-		CourseId:               uint32(s.CourseID),
-		Name:                   s.Name,
-		Description:            s.Description,
-		Start:                  timestamppb.New(s.Start),
-		End:                    timestamppb.New(s.End),
-		LectureHallId:          uint32(s.LectureHallID),
-		LectureHallName:        hallNames[s.LectureHallID],
-		SeriesIdentifier:       s.SeriesIdentifier,
-		StreamKey:              s.StreamKey,
-		ChatEnabled:            s.ChatEnabled,
-		Private:                s.Private,
-		CustomThumbnailEnabled: s.CustomThumbnailEnabled,
-		LiveNow:                s.LiveNow,
-		Recording:              s.Recording,
-		Past:                   s.IsPast(),
-		Converting:             s.IsConverting(),
-		VodVersions:            versions,
-		DurationSeconds:        duration,
-		Files:                  files,
-		TranscodingProgresses:  progresses,
-		VideoSections:          sections,
+		Id:                       uint32(s.ID),
+		CourseId:                 uint32(s.CourseID),
+		Name:                     s.Name,
+		Description:              s.Description,
+		Start:                    timestamppb.New(s.Start),
+		End:                      timestamppb.New(s.End),
+		LectureHallId:            uint32(s.LectureHallID),
+		LectureHallName:          hallNames[s.LectureHallID],
+		ScheduledLectureHallId:   uint32(s.ScheduledLectureHallID),
+		ScheduledLectureHallName: hallNames[s.ScheduledLectureHallID],
+		SeriesIdentifier:         s.SeriesIdentifier,
+		StreamKey:                s.StreamKey,
+		ChatEnabled:              s.ChatEnabled,
+		Private:                  s.Private,
+		CustomThumbnailEnabled:   s.CustomThumbnailEnabled,
+		LiveNow:                  s.LiveNow,
+		Recording:                s.Recording,
+		Past:                     s.IsPast(),
+		Converting:               s.IsConverting(),
+		VodVersions:              versions,
+		DurationSeconds:          duration,
+		Files:                    files,
+		TranscodingProgresses:    progresses,
+		VideoSections:            sections,
 	}
 }
 
@@ -236,11 +276,9 @@ func (a *API) UpdateLecture(ctx context.Context, req *protobuf.UpdateLectureRequ
 	if err != nil {
 		return nil, err
 	}
+	var hall hallChange
 	if req.LectureHallId != nil {
-		if err := a.mayChangeLectureHall(ctx); err != nil {
-			return nil, err
-		}
-		if err := a.checkLectureHall(req.GetLectureHallId()); err != nil {
+		if hall, err = a.lectureHallChange(ctx, stream, req.GetLectureHallId()); err != nil {
 			return nil, err
 		}
 	}
@@ -263,10 +301,13 @@ func (a *API) UpdateLecture(ctx context.Context, req *protobuf.UpdateLectureRequ
 		// As v1's setLectureHall: only the assignment changes. The hall's sources are
 		// read when the lecture is streamed, and the stream key is the lecture's own.
 		ids := []uint{stream.ID}
-		if req.GetLectureHallId() == 0 {
+		switch hall {
+		case assignHall:
+			err = a.dao.StreamsDao.AssignLectureHall(ids, uint(req.GetLectureHallId()))
+		case selfStream:
 			err = a.dao.StreamsDao.UnsetLectureHall(ids)
-		} else {
-			err = a.dao.StreamsDao.SetLectureHall(ids, uint(req.GetLectureHallId()))
+		case returnToHall:
+			err = a.dao.StreamsDao.SetLectureHall(ids, stream.ScheduledLectureHallID)
 		}
 		if err != nil {
 			return nil, e.WithStatus(http.StatusInternalServerError, err)
@@ -342,14 +383,21 @@ func (a *API) UpdateLectureSeries(ctx context.Context, req *protobuf.UpdateLectu
 		update.Name = &name
 	}
 	if req.LectureHallId != nil {
-		if err := a.mayChangeLectureHall(ctx); err != nil {
+		// Checked against the lecture the request names. Returning to the hall puts
+		// every lecture of the series back into its own scheduled hall, which for a
+		// series is almost always the same one.
+		change, err := a.lectureHallChange(ctx, stream, req.GetLectureHallId())
+		if err != nil {
 			return nil, err
 		}
-		if err := a.checkLectureHall(req.GetLectureHallId()); err != nil {
-			return nil, err
+		switch change {
+		case assignHall:
+			hall := uint(req.GetLectureHallId())
+			update.LectureHallID = &hall
+		case selfStream, returnToHall:
+			selfStreamed := change == selfStream
+			update.SelfStreamed = &selfStreamed
 		}
-		hall := uint(req.GetLectureHallId())
-		update.LectureHallID = &hall
 	}
 
 	if err := a.dao.StreamsDao.UpdateCourseLectureSeries(stream.CourseID, stream.SeriesIdentifier, update); err != nil {
@@ -393,7 +441,8 @@ func (a *API) UpdateLectureSeriesTime(ctx context.Context, req *protobuf.UpdateL
 }
 
 // UpdateLecturesLectureHall replaces v1's setLectureHall for the lectures selected on
-// the course page. Server administrators only, as for the hall in UpdateLecture.
+// the course page, and schedules them there. Server administrators only: lecturers
+// switch to self-streaming and back through UpdateLecture and UpdateLectureSeries.
 //
 // Nothing is written unless every lecture is the course's, and an unknown hall is
 // the request's mistake rather than a missing resource: the lectures are what the
@@ -415,20 +464,16 @@ func (a *API) UpdateLecturesLectureHall(ctx context.Context, req *protobuf.Updat
 		ids = append(ids, stream.ID)
 	}
 
-	var err error
-	if req.GetLectureHallId() == 0 {
-		err = a.dao.StreamsDao.UnsetLectureHall(ids)
-	} else {
-		hall, hallErr := a.dao.LectureHallsDao.GetLectureHallByID(uint(req.GetLectureHallId()))
-		if errors.Is(hallErr, gorm.ErrRecordNotFound) || (hallErr == nil && hall.ID == 0) {
+	if req.GetLectureHallId() != 0 {
+		hall, err := a.dao.LectureHallsDao.GetLectureHallByID(uint(req.GetLectureHallId()))
+		if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && hall.ID == 0) {
 			return nil, e.WithStatus(http.StatusBadRequest, errors.New("no such lecture hall"))
 		}
-		if hallErr != nil {
-			return nil, e.WithStatus(http.StatusInternalServerError, hallErr)
+		if err != nil {
+			return nil, e.WithStatus(http.StatusInternalServerError, err)
 		}
-		err = a.dao.StreamsDao.SetLectureHall(ids, hall.ID)
 	}
-	if err != nil {
+	if err := a.dao.StreamsDao.AssignLectureHall(ids, uint(req.GetLectureHallId())); err != nil {
 		return nil, e.WithStatus(http.StatusInternalServerError, err)
 	}
 	a.audit(ctx, model.AuditStreamEdit, fmt.Sprintf("lectures %v: lecture hall set to %d", ids, req.GetLectureHallId()), forCourse(uint(req.GetCourseId())))

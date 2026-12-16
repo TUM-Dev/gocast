@@ -48,8 +48,8 @@ var errHallForRecording = errors.New("a VOD upload takes no lecture hall")
 //     cron picks it up, as it always did for v1.
 //
 // Creating a lecture in a hall is left to any course administrator, as in v1, where
-// the create form offered the hall to lecturers too; only changing an existing
-// lecture's hall needs a server administrator (mayChangeLectureHall).
+// the create form offered the hall to lecturers too; only moving an existing lecture
+// to another hall needs a server administrator (lectureHallChange).
 func (a *API) CreateLectures(ctx context.Context, req *protobuf.CreateLecturesRequest) (*protobuf.CreateLecturesResponse, error) {
 	if req.GetCourseId() == 0 {
 		return nil, e.WithStatus(http.StatusNotFound, errors.New("no such course"))
@@ -117,13 +117,14 @@ func (a *API) CreateLectures(ctx context.Context, req *protobuf.CreateLecturesRe
 	lectures := make([]model.Stream, 0, len(starts))
 	for _, start := range starts {
 		lecture := model.Stream{
-			Name:             title,
-			CourseID:         course.ID,
-			LectureHallID:    uint(req.GetLectureHallId()),
-			Start:            start,
-			End:              start.Add(duration),
-			ChatEnabled:      req.GetChatEnabled(),
-			SeriesIdentifier: seriesIdentifier,
+			Name:                   title,
+			CourseID:               course.ID,
+			LectureHallID:          uint(req.GetLectureHallId()),
+			ScheduledLectureHallID: uint(req.GetLectureHallId()),
+			Start:                  start,
+			End:                    start.Add(duration),
+			ChatEnabled:            req.GetChatEnabled(),
+			SeriesIdentifier:       seriesIdentifier,
 		}
 		if livestream {
 			lecture.StreamKey = strings.ReplaceAll(uuid.NewV4().String(), "-", "")

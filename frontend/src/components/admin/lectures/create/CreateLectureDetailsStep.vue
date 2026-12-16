@@ -20,7 +20,7 @@ const props = defineProps<{
   halls: ScheduleLectureHall[];
   /**
    * Only server administrators are offered a hall, as in the lecture editor; everyone
-   * else creates self-streamed lectures and asks the RBG for a hall.
+   * else creates self-streamed lectures and asks ITO-Multimedia for a hall.
    */
   canChooseHall: boolean;
   /** v1 offered the chat only in a course that has it on. */
@@ -82,7 +82,7 @@ const field = (name: string) => `create-lecture-${name}`;
     </div>
     <p v-else-if="form.mode !== 'vod'" class="text-5 text-xs">
       Self-streamed: the stream key is on the lecture's card once it is created. To stream from a lecture hall,
-      please contact the RBG.
+      please contact ITO-Multimedia.
     </p>
 
     <label v-if="courseChatEnabled" class="text-3 flex items-center gap-2">
