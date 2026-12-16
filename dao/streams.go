@@ -34,7 +34,6 @@ type StreamsDao interface {
 	GetCurrentLive(ctx context.Context) (currentLive []model.Stream, err error)
 	GetLiveStreamsInLectureHall(lectureHallId uint) ([]model.Stream, error)
 	GetSoonStartingStreamInfo(user *model.User, slug string, year int, term string) (string, string, error)
-	CreateOrGetTestCourse(user *model.User) (model.Course, error)
 
 	SetLectureHall(streamIDs []uint, lectureHallID uint) error
 	UnsetLectureHall(streamIDs []uint) error
@@ -50,7 +49,6 @@ type StreamsDao interface {
 	UpdateSilences(silences []model.Silence, streamID string) error
 	DeleteSilences(streamID string) error
 	SetStreamNotLiveById(streamID uint) error
-	SetStreamLiveNowTimestampById(streamID uint, liveNowTimestamp time.Time) error
 	SaveEndedState(streamID uint, hasEnded bool) error
 	SaveCOMBURL(stream *model.Stream, url string)
 	SaveCAMURL(stream *model.Stream, url string)
@@ -78,8 +76,7 @@ type StreamsDao interface {
 	// gorm.ErrRecordNotFound for a stream that is gone.
 	SetVOD(streamID uint, version model.StreamVersion, url string, vodPrivate bool) error
 
-	DeleteStream(streamID string)
-	// RemoveStream is DeleteStream that reports a failure, for callers that audit the delete.
+	// RemoveStream deletes the stream and returns any database error.
 	RemoveStream(streamID string) error
 	DeleteStreamsWithTumID(ids []uint)
 	UpdateLectureSeries(model.Stream) error
@@ -457,7 +454,7 @@ func (d streamsDao) GetSoonStartingStreamInfo(user *model.User, slug string, yea
 	}
 
 	if len(results) == 0 {
-		stream, course, err := d.CreateOrGetTestStreamAndCourse(user)
+		stream, course, err := d.createOrGetTestStreamAndCourse(user)
 		if err != nil {
 			return "", "", err
 		}
@@ -474,9 +471,9 @@ func (d streamsDao) GetSoonStartingStreamInfo(user *model.User, slug string, yea
 	return result.StreamKey, fmt.Sprintf("%s-%s", result.Slug, result.ID), nil
 }
 
-// Helper method to fetch test stream and course for current user.
-func (d streamsDao) CreateOrGetTestStreamAndCourse(user *model.User) (model.Stream, model.Course, error) {
-	course, err := d.CreateOrGetTestCourse(user)
+// createOrGetTestStreamAndCourse provides the fallback stream for the token proxy.
+func (d streamsDao) createOrGetTestStreamAndCourse(user *model.User) (model.Stream, model.Course, error) {
+	course, err := d.createOrGetTestCourse(user)
 	if err != nil {
 		return model.Stream{}, model.Course{}, err
 	}
@@ -510,7 +507,7 @@ func (d streamsDao) CreateOrGetTestStreamAndCourse(user *model.User) (model.Stre
 }
 
 // Helper method to fetch test course for current user.
-func (d streamsDao) CreateOrGetTestCourse(user *model.User) (model.Course, error) {
+func (d streamsDao) createOrGetTestCourse(user *model.User) (model.Course, error) {
 	var course model.Course
 	var userName string
 	if user.LastName != nil {
@@ -671,12 +668,6 @@ func (d streamsDao) SetStreamNotLiveById(streamID uint) error {
 	return DB.Debug().Exec("UPDATE `streams` SET `live_now`='0' WHERE id = ?", streamID).Error
 }
 
-// SetStreamLiveNowTimestampById stores timestamp when stream is going live.
-func (d streamsDao) SetStreamLiveNowTimestampById(streamID uint, liveNowTimestamp time.Time) error {
-	defer Cache.Clear()
-	return DB.Model(model.Stream{}).Where("id = ?", streamID).Updates(map[string]interface{}{"LiveNowTimestamp": liveNowTimestamp}).Error
-}
-
 // SaveEndedState updates the boolean Ended field of a stream model to the value of hasEnded when a stream finishes.
 func (d streamsDao) SaveEndedState(streamID uint, hasEnded bool) error {
 	defer Cache.Clear()
@@ -785,11 +776,6 @@ func (d streamsDao) SaveStream(vod *model.Stream) error {
 
 func (d streamsDao) RemoveTranscodingProgress(streamVersion model.StreamVersion, streamId uint) error {
 	return DB.Unscoped().Where("version = ? AND stream_id = ?", streamVersion, streamId).Delete(&model.TranscodingProgress{}).Error
-}
-
-func (d streamsDao) DeleteStream(streamID string) {
-	DB.Where("id = ?", streamID).Delete(&model.Stream{})
-	Cache.Clear()
 }
 
 func (d streamsDao) RemoveStream(streamID string) error {
