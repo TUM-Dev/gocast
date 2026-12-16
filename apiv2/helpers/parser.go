@@ -3,7 +3,6 @@ package helpers
 
 import (
 	"strings"
-	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -135,8 +134,6 @@ func ParseSemesterToProto(semester model.Semester) *protobuf.Semester {
 
 // ParseStreamToProto converts a Stream model to its protobuf representation.
 func ParseStreamToProto(stream model.Stream, course model.Course, user *model.User) *protobuf.Stream {
-	liveNow := stream.LiveNowTimestamp.After(time.Now())
-
 	_ = tools.SetSignedPlaylistsForCourse(&stream, user, course.Slug, course.DownloadsEnabled)
 
 	s := &protobuf.Stream{
@@ -155,7 +152,7 @@ func ParseStreamToProto(stream model.Stream, course model.Course, user *model.Us
 		PlaylistUrl:      stream.PlaylistUrl,
 		PlaylistUrlPres:  stream.PlaylistUrlPRES,
 		PlaylistUrlCam:   stream.PlaylistUrlCAM,
-		LiveNow:          liveNow,
+		LiveNow:          stream.LiveNow,
 		LiveNowTimestamp: timestamppb.New(stream.LiveNowTimestamp),
 		Recording:        stream.Recording,
 		Ended:            stream.Ended,
