@@ -3,6 +3,7 @@ package ffmpeg
 import (
 	"context"
 	"fmt"
+	"math"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -78,6 +79,23 @@ func Probe(ctx context.Context, file string) (*FFProbeResult, error) {
 	return &FFProbeResult{raw: string(out)}, err
 }
 
+// ProbeAudioStart reports the first audio track's codec and whether it starts
+// within one audio packet of the recording's start. HLS can report the same
+// start_time for every track even when the first audio packet arrives later.
+func ProbeAudioStart(ctx context.Context, file string) (codec string, aligned bool, err error) {
+	out, err := exec.CommandContext(ctx, "ffprobe", "-v", "quiet", "-of", "json",
+		"-select_streams", "a:0", "-read_intervals", "%+#1",
+		"-show_entries", "stream=codec_name:format=start_time:packet=pts_time,duration_time", file).Output()
+	if err != nil {
+		return "", false, fmt.Errorf("execute ffprobe: %w", err)
+	}
+	info := gjson.ParseBytes(out)
+	start := info.Get("format.start_time")
+	first := info.Get("packets.0.pts_time")
+	// Re-encoding can itself add one frame of encoder delay.
+	aligned = start.Exists() && first.Exists() &&
+		math.Abs(first.Float()-start.Float()) <= info.Get("packets.0.duration_time").Float()
+	return info.Get("streams.0.codec_name").String(), aligned, nil
 // MeasureDuration returns how long the first video stream of a file runs, in seconds,
 // from the timestamps of its packets. For files whose header has no duration, as a
 // browser's MediaRecorder writes them; it reads the whole file, but decodes nothing.
