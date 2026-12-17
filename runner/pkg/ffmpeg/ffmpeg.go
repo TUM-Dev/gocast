@@ -96,6 +96,8 @@ func ProbeAudioStart(ctx context.Context, file string) (codec string, aligned bo
 	aligned = start.Exists() && first.Exists() &&
 		math.Abs(first.Float()-start.Float()) <= info.Get("packets.0.duration_time").Float()
 	return info.Get("streams.0.codec_name").String(), aligned, nil
+}
+
 // MeasureDuration returns how long the first video stream of a file runs, in seconds,
 // from the timestamps of its packets. For files whose header has no duration, as a
 // browser's MediaRecorder writes them; it reads the whole file, but decodes nothing.
