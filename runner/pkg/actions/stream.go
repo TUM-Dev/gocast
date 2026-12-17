@@ -3,6 +3,7 @@ package actions
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -27,6 +28,16 @@ const selfStreamGrace = 15 * time.Minute
 
 // selfStreamLastLive is the key in the job data for when a self-stream last delivered.
 const selfStreamLastLive = "selfStreamLastLive"
+
+// streamStallTimeout is how long ffmpeg may go without writing to the recording before the
+// attempt is given up and retried. A source can accept the RTSP session and keep it alive
+// with RTCP reports while sending no media (seen on Extron SMPs): ffmpeg then blocks forever,
+// -t never starts counting, and no socket timeout fires because the connection is busy.
+// HLS writes every hls_time (2s), so a minute of silence is never a working stream.
+// A variable so tests can shorten it.
+var streamStallTimeout = time.Minute
+
+var errStreamStalled = errors.New("stream stalled")
 
 func Stream(ctx context.Context, log *slog.Logger, notify chan *protobuf.Notification, d map[string]any, metrics *metrics.Broker) error {
 	if ctx.Err() != nil {
@@ -114,7 +125,9 @@ func Stream(ctx context.Context, log *slog.Logger, notify chan *protobuf.Notific
 	args = append(args, strings.Split(outputOpts, " ")...)
 	args = append(args, strings.Split(`-f hls -hls_time 2 -hls_playlist_type event -hls_flags append_list -hls_segment_filename `+liveRecDir+"/%05d.ts "+liveRecDir+"/playlist.m3u8", " ")...)
 
-	command := exec.CommandContext(ctx, "ffmpeg", args...)
+	ffmpegCtx, stall := context.WithCancelCause(ctx)
+	defer stall(nil)
+	command := exec.CommandContext(ffmpegCtx, "ffmpeg", args...)
 	// Interrupt rather than kill, which is what CommandContext does by default: ffmpeg
 	// writes the HLS trailer, #EXT-X-ENDLIST, only on a graceful shutdown, and MkVOD
 	// reads a playlist without it as a live one and waits for segments forever.
@@ -135,7 +148,16 @@ func Stream(ctx context.Context, log *slog.Logger, notify chan *protobuf.Notific
 	}
 	go logCmdPipe(log, stdo, []any{"stream", streamID, "logStream", "stdout"})
 	started := time.Now()
+	if !selfStream {
+		// Not for self-streams: their ffmpeg waits at the ingest until the lecturer
+		// publishes, which is silence that must not be cut off.
+		go watchStall(ffmpegCtx, liveRecDir, started, streamStallTimeout, stall)
+	}
 	err = command.Run()
+	if cause := context.Cause(ffmpegCtx); errors.Is(cause, errStreamStalled) {
+		metrics.StreamErrors.With(metrics.With().Stream(streamID).Source(input).L()).Inc()
+		return cause
+	}
 	if selfStream {
 		// Judged by what ffmpeg wrote, not by how long it ran: a publisher that
 		// connects and drops again within seconds is still a live one.
@@ -161,19 +183,47 @@ func Stream(ctx context.Context, log *slog.Logger, notify chan *protobuf.Notific
 	return nil
 }
 
+// watchStall calls stall once nothing in dir was written for timeout, counting
+// from started. Files from an earlier attempt are older than started and don't count.
+func watchStall(ctx context.Context, dir string, started time.Time, timeout time.Duration, stall context.CancelCauseFunc) {
+	last := started
+	t := time.NewTicker(timeout / 4)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		if w := lastWrite(dir); w.After(last) {
+			last = w
+		}
+		if time.Since(last) > timeout {
+			stall(fmt.Errorf("%w: nothing written to %s for %s", errStreamStalled, dir, timeout))
+			return
+		}
+	}
+}
+
 // wroteSince reports whether anything in dir (HLS segments, the playlist) was modified at or
 // after t, i.e. whether ffmpeg received a stream.
 func wroteSince(dir string, t time.Time) bool {
+	return !lastWrite(dir).Before(t)
+}
+
+// lastWrite is the newest modification time in dir, or the zero time if there is nothing.
+func lastWrite(dir string) time.Time {
+	var newest time.Time
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return false
+		return newest
 	}
 	for _, e := range entries {
-		if info, err := e.Info(); err == nil && !info.ModTime().Before(t) {
-			return true
+		if info, err := e.Info(); err == nil && info.ModTime().After(newest) {
+			newest = info.ModTime()
 		}
 	}
-	return false
+	return newest
 }
 
 func logCmdPipe(log *slog.Logger, pipe io.ReadCloser, fields []any) {
