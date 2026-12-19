@@ -38,19 +38,6 @@ import (
 	"github.com/tum-dev/gocast/runner/protobuf"
 )
 
-//nolint:all
-type envConfig struct {
-	LogFmt       string `env:"LOG_FMT" envDefault:"txt"`
-	LogLevel     string `env:"LOG_LEVEL" envDefault:"debug"`
-	Port         int    `env:"PORT" envDefault:"0"`
-	StoragePath  string `env:"STORAGE_PATH" envDefault:"storage/mass"`
-	SegmentPath  string `env:"SEGMENT_PATH" envDefault:"storage/live"`
-	RecPath      string `env:"REC_PATH" envDefault:"storage/rec"`
-	GocastServer string `env:"GOCAST_SERVER" envDefault:"localhost:50056"`
-	Hostname     string `env:"REALHOST" envDefault:"localhost"`
-	Version      string `env:"VERSION" envDefault:"dev"`
-}
-
 // jobCancels ends the two phases of a job separately. Ending the stream stops the
 // capture while leaving the VoD to be made from what was captured, so the two cannot
 // share a context; a forced shutdown has to reach both.
