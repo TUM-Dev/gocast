@@ -179,6 +179,25 @@ func TestParseStreamToProtoDuration(t *testing.T) {
 	}
 }
 
+func TestParseStreamToProtoLiveNow(t *testing.T) {
+	tests := []struct {
+		name   string
+		stream model.Stream
+	}{
+		{"live without a timestamp", model.Stream{LiveNow: true}},
+		{"offline with a future timestamp", model.Stream{LiveNowTimestamp: time.Now().Add(time.Hour)}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ParseStreamToProto(tt.stream, model.Course{}, nil)
+			if got.GetLiveNow() != tt.stream.LiveNow {
+				t.Errorf("liveNow = %v, want %v", got.GetLiveNow(), tt.stream.LiveNow)
+			}
+		})
+	}
+}
+
 // Only a course administrator is ever sent a private stream, so the flag marks the
 // lectures the rest of the course cannot see.
 func TestParseStreamToProtoIsPubliclyVisible(t *testing.T) {

@@ -214,13 +214,6 @@ func (d statisticsDao) GetStudentActivityCourseStats(courseID uint, live bool) (
 	return retVal, err
 }
 
-func (d statisticsDao) GetLectureLiveStats(streamID uint) ([]model.Stat, error) {
-	var res []model.Stat
-	err := DB.Raw("SELECT * FROM stats WHERE stream_id = ? AND live = 1 AND deleted_at IS NULL", streamID).Scan(&res).Error
-
-	return res, err
-}
-
 // Stat key value struct that is parsable by Chart.js without further modifications.
 // See https://www.chartjs.org/docs/master/general/data-structures.html
 type Stat struct {

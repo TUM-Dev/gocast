@@ -474,7 +474,7 @@ func TestCutLecture(t *testing.T) {
 		m.streams.EXPECT().CreateStream(gomock.Any()).DoAndReturn(func(s *model.Stream) error { s.ID = 8; return nil })
 		m.cuts.EXPECT().ClaimLectureCut(gomock.Any()).Return(false, nil)
 		// only the copy goes: the lecture's own rows belong to the cut that is open
-		m.streams.EXPECT().RemoveStream("8").Return(nil)
+		m.streams.EXPECT().RemoveStream(uint(8)).Return(nil)
 
 		_, err := api.CutLecture(asCaller(lectureAdmin), req(duplicate, 60, 120))
 		wantCode(t, err, codes.AlreadyExists)
@@ -492,7 +492,7 @@ func TestCutLecture(t *testing.T) {
 		m.streams.EXPECT().SaveTranscodingProgress(gomock.Any()).Return(nil).Times(4)
 		m.cuts.EXPECT().DeleteLectureCut(uint(8)).Return(nil)
 		removeRows(m, 8)
-		m.streams.EXPECT().RemoveStream("8").Return(nil)
+		m.streams.EXPECT().RemoveStream(uint(8)).Return(nil)
 
 		_, err := api.CutLecture(asCaller(lectureAdmin), req(duplicate, 60, 120))
 		wantCode(t, err, codes.Unavailable)
@@ -813,7 +813,7 @@ func TestAbandonLectureCut(t *testing.T) {
 		api, m := open(t, openDuplicate)
 		progressRows(m, 8, map[model.StreamVersion]model.TranscodingProgress{model.CAM: failedRow(8, model.CAM)})
 		m.streams.EXPECT().RemoveTranscodingProgress(model.CAM, uint(8)).Return(nil)
-		m.streams.EXPECT().RemoveStream("8").Return(nil)
+		m.streams.EXPECT().RemoveStream(uint(8)).Return(nil)
 		m.cuts.EXPECT().DeleteLectureCut(uint(8)).Return(nil)
 
 		resp, err := api.AbandonLectureCut(asCaller(lectureAdmin), req)
