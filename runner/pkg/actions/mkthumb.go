@@ -16,6 +16,9 @@ import (
 
 // MkThumb Generates a thumbnail from a stream and sends it to the control plane in a notification
 func MkThumb(ctx context.Context, logger *slog.Logger, notify chan *protobuf.Notification, d map[string]any, metrics *metrics.Broker) error {
+	if vodDeferred(logger, d) {
+		return nil
+	}
 	logger.Info("generating thumbnail")
 	streamID, ok := d["streamID"].(uint64)
 	if !ok {
