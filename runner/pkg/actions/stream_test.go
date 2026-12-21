@@ -1,6 +1,7 @@
 package actions
 
 import (
+	"errors"
 	"io"
 	"log/slog"
 	"os"
@@ -16,19 +17,68 @@ import (
 // fakeFFmpeg puts an ffmpeg on PATH that records its arguments and exits with the given code.
 func fakeFFmpeg(t *testing.T, exit string, writeSegment ...bool) (argsFile string) {
 	t.Helper()
+	body := ""
+	if len(writeSegment) > 0 && writeSegment[0] {
+		// like a real ffmpeg that received data
+		body += "touch \"$rec/00000.ts\"\n"
+	}
+	return fakeFFmpegScript(t, body+"exit "+exit+"\n")
+}
+
+// fakeFFmpegScript puts an ffmpeg on PATH that records its arguments and runs body, with
+// $rec set to the recording directory.
+func fakeFFmpegScript(t *testing.T, body string) (argsFile string) {
+	t.Helper()
 	dir := t.TempDir()
 	argsFile = filepath.Join(dir, "args")
-	script := "#!/bin/sh\necho \"$@\" > " + argsFile + "\n"
-	if len(writeSegment) > 0 && writeSegment[0] {
-		// the last argument is the playlist path, like a real ffmpeg that received data
-		script += "for a; do last=$a; done\ntouch \"$(dirname \"$last\")/00000.ts\"\n"
-	}
-	script += "exit " + exit + "\n"
+	// the last argument is the playlist path
+	script := "#!/bin/sh\necho \"$@\" > " + argsFile + "\nfor a; do last=$a; done\nrec=$(dirname \"$last\")\n" + body
 	if err := os.WriteFile(filepath.Join(dir, "ffmpeg"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return argsFile
+}
+
+func shortStallTimeout(t *testing.T) {
+	t.Helper()
+	prev := streamStallTimeout
+	// well above how long the fake takes to start, especially under -race
+	streamStallTimeout = 500 * time.Millisecond
+	t.Cleanup(func() { streamStallTimeout = prev })
+}
+
+func TestStreamRetriesSourceThatDeliversNothing(t *testing.T) {
+	shortStallTimeout(t)
+	// connected, but blocked on a source that sends no media
+	fakeFFmpegScript(t, "exec sleep 30\n")
+	start := time.Now()
+	err := runStream(t, map[string]any{"streamEnd": time.Now().Add(time.Hour)})
+	if !errors.Is(err, errStreamStalled) || IsAbortingError(err) {
+		t.Fatalf("want a retryable stall error, got %v", err)
+	}
+	if took := time.Since(start); took > 5*time.Second {
+		t.Errorf("stall took %s to detect", took)
+	}
+}
+
+func TestStreamDoesNotStallWhileWriting(t *testing.T) {
+	shortStallTimeout(t)
+	// runs for three times the stall timeout, writing all along
+	fakeFFmpegScript(t, "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do touch \"$rec/00000.ts\"; sleep 0.1; done\nexit 0\n")
+	err := runStream(t, map[string]any{"streamEnd": time.Now().Add(time.Hour)})
+	if errors.Is(err, errStreamStalled) {
+		t.Fatalf("a stream that keeps writing was cut off: %v", err)
+	}
+}
+
+func TestSelfStreamWaitingForPublisherIsNotStalled(t *testing.T) {
+	shortStallTimeout(t)
+	fakeFFmpegScript(t, "sleep 1.5\nexit 0\n")
+	err := runStream(t, map[string]any{"streamEnd": time.Now().Add(time.Hour), "selfStream": true})
+	if errors.Is(err, errStreamStalled) {
+		t.Fatalf("a self-stream waiting for its publisher was cut off: %v", err)
+	}
 }
 
 func runStream(t *testing.T, d map[string]any) error {
