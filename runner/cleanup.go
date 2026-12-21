@@ -115,20 +115,20 @@ func determineCleanableDirectories(path string) (remove map[string]time.Time, ba
 		if d == nil {
 			return nil
 		}
-		//nolint:all
-		if strings.HasPrefix(d.Name(), ".del-") {
+		switch {
+		case strings.HasPrefix(d.Name(), ".del-"):
 			t, err := parseUnix(d.Name()[5:])
 			if err != nil {
 				return err
 			}
 			remove[filepath.Dir(path)] = t
-		} else if strings.HasPrefix(d.Name(), ".keep-") {
+		case strings.HasPrefix(d.Name(), ".keep-"):
 			t, err := parseUnix(d.Name()[6:])
 			if err != nil {
 				return err
 			}
 			backup[filepath.Dir(path)] = t
-		} else if d.IsDir() && path != config.Config.SegmentPath {
+		case d.IsDir() && path != config.Config.SegmentPath:
 			// find empty directories
 			dir, err := os.ReadDir(path)
 			if err != nil {
