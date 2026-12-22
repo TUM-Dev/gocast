@@ -18,7 +18,7 @@ import (
 
 // livestreamCleanup runs every minute and checks for files
 //   - prefixed .del- in config.Config.SegmentPath and deletes their directories
-//     if they are older than config.Config.RecordingGrace
+//     if they are older than config.Config.RecordingGrace and nothing was recorded since
 //   - prefixed .keep- in config.Config.SegmentPath and moves them to config.Config.ErrorPath
 //     if they are older than two hours
 //   - empty directories in config.Config.SegmentPath and deletes them once they have been
@@ -121,6 +121,9 @@ func determineCleanableDirectories(path string) (remove map[string]time.Time, ba
 			if err != nil {
 				return err
 			}
+			if recordedAfter(path) {
+				return nil
+			}
 			remove[filepath.Dir(path)] = t
 		} else if strings.HasPrefix(d.Name(), ".keep-") {
 			t, err := parseUnix(d.Name()[6:])
@@ -145,6 +148,18 @@ func determineCleanableDirectories(path string) (remove map[string]time.Time, ba
 		return nil
 	})
 	return remove, backup, err
+}
+
+// recordedAfter reports whether the recording next to marker was written to after it. A
+// self-stream that was ended by hand and is published again records into the same directory.
+// The marker MUST NOT delete that part, whose own VoD check writes a new one.
+func recordedAfter(marker string) bool {
+	m, err := os.Stat(marker)
+	if err != nil {
+		return true // nothing to act on, the next pass looks again
+	}
+	p, err := os.Stat(filepath.Join(filepath.Dir(marker), "playlist.m3u8"))
+	return err == nil && p.ModTime().After(m.ModTime())
 }
 
 func parseUnix(t string) (time.Time, error) {
