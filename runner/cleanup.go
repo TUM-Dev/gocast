@@ -18,7 +18,7 @@ import (
 
 // livestreamCleanup runs every minute and checks for files
 //   - prefixed .del- in config.Config.SegmentPath and deletes their directories
-//     if they are older than two hours
+//     if they are older than config.Config.RecordingGrace
 //   - prefixed .keep- in config.Config.SegmentPath and moves them to config.Config.ErrorPath
 //     if they are older than two hours
 //   - empty directories in config.Config.SegmentPath and deletes them once they have been

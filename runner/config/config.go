@@ -2,6 +2,7 @@ package config
 
 import (
 	"log/slog"
+	"time"
 
 	"github.com/caarlos0/env"
 )
@@ -24,6 +25,9 @@ var Config struct {
 	TLSCA   string `env:"TLS_CA"`
 	// MaxPostProcessing is how many thumbnail regenerations, sprites and silence scans run at once.
 	MaxPostProcessing int `env:"MAX_POSTPROCESSING" envDefault:"3"`
+	// RecordingGrace is how long a recording stays on disk after its VoD passed the check. It is
+	// the time someone has to notice a mistake, so it does not depend on the video's length.
+	RecordingGrace time.Duration `env:"RECORDING_GRACE" envDefault:"2h"`
 }
 
 func init() {
