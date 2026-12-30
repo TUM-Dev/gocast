@@ -25,6 +25,7 @@ func (r mainRoutes) LoginHandler(w http.ResponseWriter, req *http.Request) {
 
 	if data = loginWithUserCredentials(username, password, r.UsersDao); data != nil {
 		countLogin(loginInternal, true)
+		logLogin(req, loginInternal, data.Userid)
 		HandleValidLogin(w, req, data)
 		return
 	}
@@ -33,14 +34,17 @@ func (r mainRoutes) LoginHandler(w http.ResponseWriter, req *http.Request) {
 		// A failed internal attempt is not counted here: every LDAP user fails it first.
 		if data, err = loginWithTumCredentials(username, password, r.UsersDao); err == nil {
 			countLogin(loginLDAP, true)
+			logLogin(req, loginLDAP, data.Userid)
 			HandleValidLogin(w, req, data)
 			return
 		} else if err != tum.ErrLdapBadAuth {
 			logger.Error("Login error", "err", err)
 		}
 		countLogin(loginLDAP, false)
+		logLoginFailure(req, loginLDAP)
 	} else {
 		countLogin(loginInternal, false)
+		logLoginFailure(req, loginInternal)
 	}
 
 	// Redirect rather than render the login template inline: the login page may be
