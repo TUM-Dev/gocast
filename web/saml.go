@@ -171,6 +171,7 @@ func configSaml(r *tools.Router, daoWrapper dao.DaoWrapper) {
 		}
 		recordLogin(daoWrapper.UsersDao, user.ID)
 		countLogin(loginSAML, true)
+		logLogin(req, loginSAML, user.ID)
 		HandleValidLogin(w, req, &tools.SessionData{Userid: user.ID, SamlSubjectID: &subjectID})
 	})
 }
