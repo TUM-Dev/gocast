@@ -128,21 +128,6 @@ func (mr *MockStreamsDaoMockRecorder) CountRunnerJobsForStream(streamID any) *go
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountRunnerJobsForStream", reflect.TypeOf((*MockStreamsDao)(nil).CountRunnerJobsForStream), streamID)
 }
 
-// CreateOrGetTestCourse mocks base method.
-func (m *MockStreamsDao) CreateOrGetTestCourse(user *model.User) (model.Course, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateOrGetTestCourse", user)
-	ret0, _ := ret[0].(model.Course)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// CreateOrGetTestCourse indicates an expected call of CreateOrGetTestCourse.
-func (mr *MockStreamsDaoMockRecorder) CreateOrGetTestCourse(user any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateOrGetTestCourse", reflect.TypeOf((*MockStreamsDao)(nil).CreateOrGetTestCourse), user)
-}
-
 // CreateStream mocks base method.
 func (m *MockStreamsDao) CreateStream(stream *model.Stream) error {
 	m.ctrl.T.Helper()
@@ -211,18 +196,6 @@ func (m *MockStreamsDao) DeleteSilences(streamID string) error {
 func (mr *MockStreamsDaoMockRecorder) DeleteSilences(streamID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteSilences", reflect.TypeOf((*MockStreamsDao)(nil).DeleteSilences), streamID)
-}
-
-// DeleteStream mocks base method.
-func (m *MockStreamsDao) DeleteStream(streamID string) {
-	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "DeleteStream", streamID)
-}
-
-// DeleteStream indicates an expected call of DeleteStream.
-func (mr *MockStreamsDaoMockRecorder) DeleteStream(streamID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteStream", reflect.TypeOf((*MockStreamsDao)(nil).DeleteStream), streamID)
 }
 
 // DeleteStreamsWithTumID mocks base method.
@@ -461,7 +434,7 @@ func (mr *MockStreamsDaoMockRecorder) HasRunnerJobForStreamVersion(streamID, ver
 }
 
 // RemoveStream mocks base method.
-func (m *MockStreamsDao) RemoveStream(streamID string) error {
+func (m *MockStreamsDao) RemoveStream(streamID uint) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "RemoveStream", streamID)
 	ret0, _ := ret[0].(error)
@@ -609,20 +582,6 @@ func (m *MockStreamsDao) SetLectureHall(streamIDs []uint, lectureHallID uint) er
 func (mr *MockStreamsDaoMockRecorder) SetLectureHall(streamIDs, lectureHallID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetLectureHall", reflect.TypeOf((*MockStreamsDao)(nil).SetLectureHall), streamIDs, lectureHallID)
-}
-
-// SetStreamLiveNowTimestampById mocks base method.
-func (m *MockStreamsDao) SetStreamLiveNowTimestampById(streamID uint, liveNowTimestamp time.Time) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetStreamLiveNowTimestampById", streamID, liveNowTimestamp)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// SetStreamLiveNowTimestampById indicates an expected call of SetStreamLiveNowTimestampById.
-func (mr *MockStreamsDaoMockRecorder) SetStreamLiveNowTimestampById(streamID, liveNowTimestamp any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetStreamLiveNowTimestampById", reflect.TypeOf((*MockStreamsDao)(nil).SetStreamLiveNowTimestampById), streamID, liveNowTimestamp)
 }
 
 // SetStreamNotLiveById mocks base method.

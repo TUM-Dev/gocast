@@ -308,7 +308,7 @@ func (a *API) CutLecture(ctx context.Context, req *protobuf.CutLectureRequest) (
 		if !duplicate {
 			return
 		}
-		if err := a.dao.StreamsDao.RemoveStream(fmt.Sprintf("%d", target.ID)); err != nil {
+		if err := a.dao.StreamsDao.RemoveStream(target.ID); err != nil {
 			a.log.Warn("can't remove the copy of a cut that wasn't started", "stream", target.ID, "err", err)
 		}
 	}
@@ -546,7 +546,7 @@ func (a *API) AbandonLectureCut(ctx context.Context, req *protobuf.AbandonLectur
 	resp := &protobuf.AbandonLectureCutResponse{}
 	if cut.Duplicate() {
 		clearRows()
-		if err := a.dao.StreamsDao.RemoveStream(fmt.Sprintf("%d", cut.TargetStreamID)); err != nil {
+		if err := a.dao.StreamsDao.RemoveStream(cut.TargetStreamID); err != nil {
 			return nil, e.WithStatus(http.StatusInternalServerError, err)
 		}
 		if err := a.dao.LectureCutDao.DeleteLectureCut(cut.TargetStreamID); err != nil {

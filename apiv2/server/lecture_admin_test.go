@@ -546,8 +546,8 @@ func TestDeleteLectures(t *testing.T) {
 		m.streams.EXPECT().GetStreamByID(gomock.Any(), "8").Return(second, nil)
 		m.courses.EXPECT().GetCourseById(gomock.Any(), uint(1)).Return(model.Course{Model: gorm.Model{ID: 1}, Name: "Bier"}, nil)
 		m.audits.EXPECT().Create(gomock.Any()).Return(nil).Times(2)
-		m.streams.EXPECT().RemoveStream("7").Return(nil)
-		m.streams.EXPECT().RemoveStream("8").Return(nil)
+		m.streams.EXPECT().RemoveStream(uint(7)).Return(nil)
+		m.streams.EXPECT().RemoveStream(uint(8)).Return(nil)
 
 		if _, err := api.DeleteLectures(asCaller(lectureAdmin), &protobuf.DeleteLecturesRequest{
 			CourseId: 1, StreamIds: []uint32{7, 8},
@@ -584,7 +584,7 @@ func TestDeleteLectures(t *testing.T) {
 		api, m := newLectureAPI(t)
 		m.streams.EXPECT().GetStreamByID(gomock.Any(), "7").Return(courseOneLecture(), nil)
 		m.courses.EXPECT().GetCourseById(gomock.Any(), uint(1)).Return(model.Course{Model: gorm.Model{ID: 1}, Name: "Bier"}, nil)
-		m.streams.EXPECT().RemoveStream("7").Return(errors.New("db down"))
+		m.streams.EXPECT().RemoveStream(uint(7)).Return(errors.New("db down"))
 		// No audit expected: gomock fails the test on an unexpected Create.
 
 		_, err := api.DeleteLectures(asCaller(lectureAdmin), &protobuf.DeleteLecturesRequest{
@@ -707,7 +707,7 @@ func TestCopyLecture(t *testing.T) {
 		})
 		m.audits.EXPECT().Create(gomock.Any()).Return(nil)
 		// The original, not the copy v1 deleted.
-		m.streams.EXPECT().RemoveStream("7").Return(nil).After(created)
+		m.streams.EXPECT().RemoveStream(uint(7)).Return(nil).After(created)
 
 		// The audit is not what this subtest is about.
 		m.audits.EXPECT().Create(gomock.Any()).Return(nil).AnyTimes()

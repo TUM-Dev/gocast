@@ -12,7 +12,6 @@ type FileDao interface {
 	NewFile(f *model.File) error
 	GetFileById(id string) (f model.File, err error)
 	DeleteFile(id uint) error
-	CountVoDFiles() (int64, error)
 	SetThumbnail(streamId uint, thumb model.File) error
 	GetThumbnail(streamId uint, fileType model.FileType) (f model.File, err error)
 	// SetStreamFile makes file the only file of its type the stream has.
@@ -42,11 +41,6 @@ func (d fileDao) GetFileById(id string) (f model.File, err error) {
 
 func (d fileDao) DeleteFile(id uint) error {
 	return DB.Model(&model.File{}).Delete(&model.File{}, id).Error
-}
-
-func (d fileDao) CountVoDFiles() (count int64, err error) {
-	err = DB.Model(&model.File{}).Where("type = ?", model.FILETYPE_VOD).Count(&count).Error
-	return count, err
 }
 
 func (d fileDao) SetThumbnail(streamId uint, thumb model.File) error {

@@ -23,7 +23,6 @@ type DaoWrapper struct {
 	ServerNotificationDao
 	TokenDao
 	NotificationsDao
-	IngestServerDao
 	VideoSectionDao
 	VideoSeekDao
 	// AuditDao.Find(...) seems like a nice api, find can be used in other dao as well if type is not embedded
@@ -55,7 +54,6 @@ func NewDaoWrapper() DaoWrapper {
 		ServerNotificationDao: NewServerNotificationDao(),
 		TokenDao:              NewTokenDao(),
 		NotificationsDao:      NewNotificiationsDao(),
-		IngestServerDao:       NewIngestServerDao(),
 		VideoSectionDao:       NewVideoSectionDao(),
 		InfoPageDao:           NewInfoPageDao(),
 		VideoSeekDao:          NewVideoSeekDao(),
