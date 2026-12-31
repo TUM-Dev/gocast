@@ -355,11 +355,7 @@ func parseSemesters(semestersParam string) ([]model.Semester, error) {
 	}
 	semesterStrings := strings.Split(semestersParam, ",")
 
-	regex, err := regexp.Compile(`^[0-9]{4}[WS]$`) //nolint:all
-	if err != nil {
-		logger.Warn("regex compile error", "err", err)
-		return nil, err
-	}
+	regex := regexp.MustCompile(`^[0-9]{4}[WS]$`)
 
 	semesters := make([]model.Semester, len(semesterStrings))
 	for i, semester := range semesterStrings {
@@ -370,7 +366,7 @@ func parseSemesters(semestersParam string) ([]model.Semester, error) {
 				Year:         year,
 			}
 		} else {
-			return nil, errors.New(fmt.Sprintf("semester %s is not valid", semester)) //nolint:all
+			return nil, fmt.Errorf("semester %s is not valid", semester)
 		}
 	}
 	return semesters, nil
@@ -382,11 +378,7 @@ func parseSemesters(semestersParam string) ([]model.Semester, error) {
 func parseCourses(c context.Context, daoWrapper dao.DaoWrapper, urlParamCourse string) ([]model.Course, uint) {
 	coursesStrings := strings.Split(urlParamCourse, ",")
 
-	regex, err := regexp.Compile(`^.+[0-9]{4}[WS]$`) //nolint:all
-	if err != nil {
-		logger.Warn("regex compiler error", "err", err)
-		return nil, 2
-	}
+	regex := regexp.MustCompile(`^.+[0-9]{4}[WS]$`)
 
 	courses := make([]model.Course, len(coursesStrings))
 	for i, courseString := range coursesStrings {
