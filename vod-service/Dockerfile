@@ -6,7 +6,7 @@ COPY . .
 
 RUN CGO_ENABLED=0 go build -o /vod-service cmd/vod-service/main.go
 
-FROM alpine:3.24
+FROM alpine:3.25
 
 RUN apk add ffmpeg
 COPY --from=builder /vod-service /vod-service

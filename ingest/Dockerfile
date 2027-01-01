@@ -1,7 +1,7 @@
 
-FROM bluenviron/mediamtx:1.21.0 AS mediamtx
+FROM bluenviron/mediamtx:1.23.0 AS mediamtx
 
-FROM alpine:3.24
+FROM alpine:3.25
 ADD entrypoint.sh /entrypoint.sh
 ADD mediamtx.yml /mediamtx.yml
 RUN chmod +x /entrypoint.sh

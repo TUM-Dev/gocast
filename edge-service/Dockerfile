@@ -10,7 +10,7 @@ ARG version=dev
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -a -ldflags "-w -extldflags '-static' -X main.VersionTag=${version}" -o /edge-service *.go &&\
     chmod +x /edge-service
 
-FROM alpine:3.24
+FROM alpine:3.25
 COPY --from=builder /edge-service /edge-service
 
 RUN apk add --no-cache ffmpeg
